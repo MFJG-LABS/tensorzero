@@ -60,7 +60,7 @@ ALLOWED_SKIP=(
   "validate-python"
 )
 
-SELF_JOB="check-all-general-jobs-passed"
+SELF_JOB="General Checks"
 
 # Check if a job name matches an entry in a list.
 # Handles exact matches, matrix jobs ("entry (...)"), and reusable workflow jobs ("entry / ...").

@@ -1709,11 +1709,11 @@ jobs:
   # The `needs` list below is for scheduling only (so this job waits for others
   # to finish). The actual pass/fail logic is in the script.
   check-all-general-jobs-passed:
-    name: check-all-general-jobs-passed
+    name: General Checks
     permissions:
       actions: read # Required to read workflow run, cache, or artifact metadata.
       contents: read # Required for checkout or repository metadata reads.
-    if: always() && github.repository == 'tensorzero/tensorzero'
+    if: always()
     needs:
       [
         detect-changes,

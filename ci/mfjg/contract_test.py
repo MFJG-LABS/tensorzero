@@ -72,6 +72,8 @@ def run():
     wait_ready("http://gateway:3000/health")
     checks = []
     for function in FUNCTIONS:
+        if function == "exhausted":
+            continue  # terminal-only route; exercised explicitly below
         plain = json.loads(request(function))
         assert plain["choices"][0]["message"]["content"] == "synthetic-ok", plain
         assert plain["choices"][0]["finish_reason"] == "stop", plain

@@ -1,0 +1,41 @@
+name: Merge queue monitor
+
+on:
+  schedule:
+    - cron: "*/20 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Print findings without creating/updating an issue
+        type: boolean
+        default: false
+      stuck_minutes:
+        description: Age before a queue entry or running group is considered stuck
+        type: number
+        default: 120
+
+permissions:
+  actions: read # read merge_group run status
+  contents: read # checkout the monitor script
+  issues: write # zizmor: ignore[excessive-permissions] # create/update the monitoring issue
+  pull-requests: read # read PR queue entries
+
+concurrency:
+  group: tensorzero-merge-queue-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Monitor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Check queue and group runs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ inputs.dry_run || 'false' }}
+          STUCK_MINUTES: ${{ inputs.stuck_minutes || '120' }}
+        run: python3 ci/mfjg/merge_queue_monitor.py

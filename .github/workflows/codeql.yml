@@ -2,11 +2,12 @@ name: "CodeQL Advanced"
 
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "mfjg/main"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "mfjg/main"]
   schedule:
     - cron: "0 6 * * 1"
+  workflow_dispatch:
 
 # Don't cancel in-progress runs: cancelling can abort the SARIF upload mid-flight,
 # leaving the PR head SHA with no Code Scanning results and blocking branch protection.

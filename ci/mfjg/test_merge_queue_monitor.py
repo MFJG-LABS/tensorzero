@@ -10,7 +10,6 @@ from unittest import mock
 
 import merge_queue_monitor as monitor
 
-
 NOW = datetime(2026, 12, 17, 3, 0, tzinfo=timezone.utc)
 
 
@@ -48,8 +47,9 @@ class MergeQueueMonitorTest(unittest.TestCase):
                 }
             }
         }
-        with mock.patch.object(monitor, "graphql", return_value=data), mock.patch.object(
-            monitor, "api", return_value={"workflow_runs": []}
+        with (
+            mock.patch.object(monitor, "graphql", return_value=data),
+            mock.patch.object(monitor, "api", return_value={"workflow_runs": []}),
         ):
             findings = monitor.collect_findings(NOW, 120)
         self.assertEqual(len(findings), 1)
@@ -92,8 +92,9 @@ class MergeQueueMonitorTest(unittest.TestCase):
                 },
             ]
         }
-        with mock.patch.object(monitor, "graphql", return_value=data), mock.patch.object(
-            monitor, "api", return_value=runs
+        with (
+            mock.patch.object(monitor, "graphql", return_value=data),
+            mock.patch.object(monitor, "api", return_value=runs),
         ):
             findings = monitor.collect_findings(NOW, 120)
         self.assertEqual(len(findings), 3)
@@ -105,9 +106,11 @@ class MergeQueueMonitorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             summary = os.path.join(directory, "summary.md")
             stdout = io.StringIO()
-            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}), mock.patch.object(
-                monitor, "DRY_RUN", False
-            ), mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]):
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
+                mock.patch.object(monitor, "DRY_RUN", False),
+                mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]),
+            ):
                 with redirect_stdout(stdout):
                     status = monitor.main()
             self.assertEqual(status, 1)
@@ -119,9 +122,11 @@ class MergeQueueMonitorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             summary = os.path.join(directory, "summary.md")
             stdout = io.StringIO()
-            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}), mock.patch.object(
-                monitor, "DRY_RUN", True
-            ), mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]):
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
+                mock.patch.object(monitor, "DRY_RUN", True),
+                mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]),
+            ):
                 with redirect_stdout(stdout):
                     status = monitor.main()
             self.assertEqual(status, 0)
@@ -132,8 +137,9 @@ class MergeQueueMonitorTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             summary = os.path.join(directory, "summary.md")
             stdout = io.StringIO()
-            with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}), mock.patch.object(
-                monitor, "collect_findings", return_value=[]
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
+                mock.patch.object(monitor, "collect_findings", return_value=[]),
             ):
                 with redirect_stdout(stdout):
                     status = monitor.main()

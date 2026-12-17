@@ -1,0 +1,111 @@
+name: Publish MFJG gateway container
+
+run-name: "Publish MFJG gateway ${{ inputs.release_version }}"
+
+permissions: {}
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Exact release version, for example 2026.6.0-mfjg.1"
+        required: true
+        type: string
+
+concurrency:
+  group: publish-mfjg-gateway-${{ inputs.release_version }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish gateway to GHCR
+    if: github.repository == 'MFJG-LABS/tensorzero'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read # Required to checkout the release source.
+      packages: write # Required to publish the gateway image to GHCR.
+      attestations: write # Required to attach provenance attestations.
+      id-token: write # Required for OIDC-backed build provenance.
+    steps:
+      - name: Check out the exact release source
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate release ref, version, and source identity
+        id: source
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/mfjg/* ]] || {
+            echo "::error::Releases must be dispatched from a refs/heads/mfjg/* branch"
+            exit 1
+          }
+          [[ "$RELEASE_VERSION" =~ ^2026\.6\.0-mfjg\.[0-9]+$ ]] || {
+            echo "::error::Invalid MFJG release version: $RELEASE_VERSION"
+            exit 1
+          }
+          cargo_version="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/Cargo.toml | head -1)"
+          ui_version="$(python3 -c 'import json; print(json.load(open("ui/package.json"))["version"])')"
+          chart_version="$(sed -n 's/^appVersion: "\(.*\)"/\1/p' examples/production-deployment-k8s-helm/Chart.yaml)"
+          test "$cargo_version" = "$RELEASE_VERSION"
+          test "$ui_version" = "$RELEASE_VERSION"
+          test "$chart_version" = "$RELEASE_VERSION"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6 # v3.12.0
+
+      - name: Login to GHCR
+        uses: docker/login-action@74a5d142397b4f367a81961eba4e8cd7edddf772 # v3.4.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Refuse to overwrite an existing release tag
+        env:
+          RELEASE_VERSION: ${{ inputs.release_version }}
+        run: |
+          set -euo pipefail
+          image="ghcr.io/mfjg-labs/tensorzero-gateway:${RELEASE_VERSION}"
+          if docker buildx imagetools inspect "$image" >/dev/null 2>&1; then
+            echo "::error::Release image tag already exists: $image"
+            exit 1
+          fi
+
+      - name: Build and push ARM64 gateway image
+        id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: .
+          file: ./crates/gateway/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ghcr.io/mfjg-labs/tensorzero-gateway:${{ inputs.release_version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/MFJG-LABS/tensorzero
+            org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
+            org.opencontainers.image.version=${{ inputs.release_version }}
+          build-args: |
+            PROFILE=performance
+            CARGO_BUILD_FLAGS=--locked
+          provenance: mode=max
+          sbom: true
+          no-cache: true
+
+      - name: Write publish summary
+        env:
+          IMAGE: ghcr.io/mfjg-labs/tensorzero-gateway:${{ inputs.release_version }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          {
+            echo "## MFJG TensorZero gateway release"
+            echo ""
+            echo "- Image: \`${IMAGE}@${DIGEST}\`"
+            echo "- Source: \`${SOURCE_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

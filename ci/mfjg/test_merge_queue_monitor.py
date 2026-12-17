@@ -56,7 +56,7 @@ class MergeQueueMonitorTest(unittest.TestCase):
         self.assertIn("PR #12", findings[0])
         self.assertIn("enqueued", findings[0])
 
-    def test_collect_findings_reports_unmergeable_and_failed_runs(self):
+    def test_collect_findings_reports_unmergeable_and_failed_runs_but_not_cancelled(self):
         created = (NOW - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
         old = (NOW - timedelta(minutes=150)).isoformat().replace("+00:00", "Z")
         data = {
@@ -90,6 +90,14 @@ class MergeQueueMonitorTest(unittest.TestCase):
                     "created_at": old,
                     "updated_at": old,
                 },
+                {
+                    "id": 102,
+                    "name": "General Checks",
+                    "status": "completed",
+                    "conclusion": "cancelled",
+                    "created_at": created,
+                    "updated_at": created,
+                },
             ]
         }
         with (
@@ -101,6 +109,7 @@ class MergeQueueMonitorTest(unittest.TestCase):
         self.assertTrue(any("UNMERGEABLE" in finding for finding in findings))
         self.assertTrue(any("run 100" in finding for finding in findings))
         self.assertTrue(any("run 101" in finding for finding in findings))
+        self.assertFalse(any("run 102" in finding for finding in findings))
 
     def test_main_fails_with_summary_and_annotation_on_findings(self):
         with tempfile.TemporaryDirectory() as directory:

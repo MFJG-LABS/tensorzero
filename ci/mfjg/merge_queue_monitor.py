@@ -101,7 +101,9 @@ def collect_findings(now, stuck_minutes):
         created = ts(run["created_at"])
         if run["status"] == "in_progress" and created < stuck_before:
             findings.add(f"merge_group run {run['id']} ({run['name']}) still in progress since {run['created_at']}")
-        if run.get("conclusion") in {"failure", "cancelled", "timed_out"}:
+        # cancel-stale-merge-queue cancels group runs when an entry is dequeued or
+        # invalidated, so only real failures indicate a queue problem.
+        if run.get("conclusion") in {"failure", "timed_out"}:
             age = now - created
             if age < timedelta(hours=6):
                 findings.add(

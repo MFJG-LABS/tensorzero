@@ -1,0 +1,153 @@
+"""Tests for the TensorZero merge queue monitor."""
+
+import io
+import os
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from datetime import datetime, timedelta, timezone
+from unittest import mock
+
+import merge_queue_monitor as monitor
+
+NOW = datetime(2026, 12, 17, 3, 0, tzinfo=timezone.utc)
+
+
+class MergeQueueMonitorTest(unittest.TestCase):
+    def setUp(self):
+        self.patch = mock.patch.multiple(
+            monitor,
+            TOKEN="test-token",
+            REPO="owner/repo",
+            OWNER="owner",
+            NAME="repo",
+            STUCK_MINUTES=120,
+        )
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+
+    def test_collect_findings_uses_queue_enqueue_time(self):
+        stale = (NOW - timedelta(minutes=150)).isoformat().replace("+00:00", "Z")
+        recent = (NOW - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
+        data = {
+            "repository": {
+                "pullRequests": {
+                    "nodes": [
+                        {
+                            "number": 12,
+                            "updatedAt": recent,
+                            "mergeQueueEntry": {"state": "AWAITING_CHECKS", "enqueuedAt": stale},
+                        },
+                        {
+                            "number": 13,
+                            "updatedAt": stale,
+                            "mergeQueueEntry": {"state": "AWAITING_CHECKS", "enqueuedAt": recent},
+                        },
+                    ]
+                }
+            }
+        }
+        with (
+            mock.patch.object(monitor, "graphql", return_value=data),
+            mock.patch.object(monitor, "api", return_value={"workflow_runs": []}),
+        ):
+            findings = monitor.collect_findings(NOW, 120)
+        self.assertEqual(len(findings), 1)
+        self.assertIn("PR #12", findings[0])
+        self.assertIn("enqueued", findings[0])
+
+    def test_collect_findings_reports_unmergeable_and_failed_runs(self):
+        created = (NOW - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
+        old = (NOW - timedelta(minutes=150)).isoformat().replace("+00:00", "Z")
+        data = {
+            "repository": {
+                "pullRequests": {
+                    "nodes": [
+                        {
+                            "number": 14,
+                            "updatedAt": created,
+                            "mergeQueueEntry": {"state": "UNMERGEABLE", "enqueuedAt": created},
+                        }
+                    ]
+                }
+            }
+        }
+        runs = {
+            "workflow_runs": [
+                {
+                    "id": 100,
+                    "name": "General Checks",
+                    "status": "completed",
+                    "conclusion": "failure",
+                    "created_at": created,
+                    "updated_at": created,
+                },
+                {
+                    "id": 101,
+                    "name": "Security",
+                    "status": "in_progress",
+                    "conclusion": None,
+                    "created_at": old,
+                    "updated_at": old,
+                },
+            ]
+        }
+        with (
+            mock.patch.object(monitor, "graphql", return_value=data),
+            mock.patch.object(monitor, "api", return_value=runs),
+        ):
+            findings = monitor.collect_findings(NOW, 120)
+        self.assertEqual(len(findings), 3)
+        self.assertTrue(any("UNMERGEABLE" in finding for finding in findings))
+        self.assertTrue(any("run 100" in finding for finding in findings))
+        self.assertTrue(any("run 101" in finding for finding in findings))
+
+    def test_main_fails_with_summary_and_annotation_on_findings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            summary = os.path.join(directory, "summary.md")
+            stdout = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
+                mock.patch.object(monitor, "DRY_RUN", False),
+                mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]),
+            ):
+                with redirect_stdout(stdout):
+                    status = monitor.main()
+            self.assertEqual(status, 1)
+            self.assertIn("::error title=TensorZero merge queue monitor::PR #12 is stuck", stdout.getvalue())
+            with open(summary, encoding="utf-8") as handle:
+                self.assertIn("PR #12 is stuck", handle.read())
+
+    def test_main_dry_run_prints_without_failing_or_writing_summary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            summary = os.path.join(directory, "summary.md")
+            stdout = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
+                mock.patch.object(monitor, "DRY_RUN", True),
+                mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]),
+            ):
+                with redirect_stdout(stdout):
+                    status = monitor.main()
+            self.assertEqual(status, 0)
+            self.assertIn("PR #12 is stuck", stdout.getvalue())
+            self.assertFalse(os.path.exists(summary))
+
+    def test_main_succeeds_and_writes_clear_summary(self):
+        with tempfile.TemporaryDirectory() as directory:
+            summary = os.path.join(directory, "summary.md")
+            stdout = io.StringIO()
+            with (
+                mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
+                mock.patch.object(monitor, "collect_findings", return_value=[]),
+            ):
+                with redirect_stdout(stdout):
+                    status = monitor.main()
+            self.assertEqual(status, 0)
+            self.assertEqual(stdout.getvalue().strip(), "CLEAR")
+            with open(summary, encoding="utf-8") as handle:
+                self.assertIn("Merge queue is clear.", handle.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

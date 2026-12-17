@@ -1,6 +1,7 @@
 """Watch the TensorZero merge queue for stuck entries and failed group runs.
 
-Run manually with dry_run=true to print findings without touching issues.
+Run manually with dry_run=true to print findings without failing the job.
+Live runs write a job summary and exit nonzero when findings exist.
 """
 
 import json
@@ -10,13 +11,11 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-TOKEN = os.environ["GITHUB_TOKEN"]
-REPO = os.environ["GITHUB_REPOSITORY"]
-OWNER, NAME = REPO.split("/", 1)
+TOKEN = os.environ.get("GITHUB_TOKEN", "")
+REPO = os.environ.get("GITHUB_REPOSITORY", "")
+OWNER, _, NAME = REPO.partition("/")
 DRY_RUN = os.environ.get("DRY_RUN", "false").lower() == "true"
 STUCK_MINUTES = int(os.environ.get("STUCK_MINUTES", "120"))
-TITLE = "TensorZero merge queue monitor"
-LABEL = "merge-queue-monitor"
 STUCK_STATES = {"AWAITING_CHECKS", "LOCKED"}
 
 
@@ -64,15 +63,8 @@ def ts(value):
     return datetime.fromisoformat(value.removesuffix("Z") + "+00:00")
 
 
-def open_monitor_issue():
-    issues = api("GET", "/issues?state=open&labels=" + LABEL + "&per_page=100") or []
-    # The labels filter is a plain substring; pull requests also match /issues.
-    return [i for i in issues if "pull_request" not in i]
-
-
-def main():
-    now = datetime.now(timezone.utc)  # noqa: UP017
-    stuck_before = now - timedelta(minutes=STUCK_MINUTES)
+def collect_findings(now, stuck_minutes):
+    stuck_before = now - timedelta(minutes=stuck_minutes)
     findings = set()
 
     query = """
@@ -82,7 +74,7 @@ def main():
           nodes {
             number
             updatedAt
-            mergeQueueEntry { state }
+            mergeQueueEntry { state enqueuedAt }
           }
         }
       }
@@ -96,31 +88,48 @@ def main():
         state = entry.get("state")
         if state == "UNMERGEABLE":
             findings.add(f"PR #{pr['number']} is UNMERGEABLE in the merge queue")
-        elif state in STUCK_STATES and ts(pr["updatedAt"]) < stuck_before:
-            findings.add(f"PR #{pr['number']} has been {state} since {pr['updatedAt']}")
+        elif state in STUCK_STATES:
+            enqueued = entry.get("enqueuedAt") or pr["updatedAt"]
+            if ts(enqueued) < stuck_before:
+                findings.add(
+                    f"PR #{pr['number']} is {state} after {stuck_minutes} minutes "
+                    f"in the merge queue (enqueued {enqueued})"
+                )
 
     runs = api("GET", "/actions/runs?event=merge_group&per_page=100").get("workflow_runs", [])
     for run in runs:
         created = ts(run["created_at"])
         if run["status"] == "in_progress" and created < stuck_before:
             findings.add(f"merge_group run {run['id']} ({run['name']}) still in progress since {run['created_at']}")
-        if run["conclusion"] in {"failure", "cancelled", "timed_out"}:
+        if run.get("conclusion") in {"failure", "cancelled", "timed_out"}:
             age = now - created
             if age < timedelta(hours=6):
                 findings.add(
                     f"merge_group run {run['id']} ({run['name']}) concluded {run['conclusion']} at {run['updated_at']}"
                 )
 
-    findings = sorted(findings)
+    return sorted(findings)
+
+
+def write_summary(text):
+    path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if not path:
+        return
+    with open(path, "a", encoding="utf-8") as handle:
+        handle.write(text)
+
+
+def annotation_escape(value):
+    return value.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def main():
+    if not TOKEN or not OWNER or not NAME:
+        raise RuntimeError("GITHUB_TOKEN and GITHUB_REPOSITORY are required")
+    now = datetime.now(timezone.utc)  # noqa: UP017
+    findings = collect_findings(now, STUCK_MINUTES)
     if not findings:
-        if not DRY_RUN:
-            for issue in open_monitor_issue():
-                api(
-                    "POST",
-                    f"/issues/{issue['number']}/comments",
-                    {"body": "Merge queue is clear; closing the monitor issue."},
-                )
-                api("PATCH", f"/issues/{issue['number']}", {"state": "closed"})
+        write_summary("## TensorZero merge queue\n\nMerge queue is clear.\n")
         print("CLEAR")
         return 0
 
@@ -133,13 +142,10 @@ def main():
         print(body)
         return 0
 
-    issues = open_monitor_issue()
-    if issues:
-        api("PATCH", f"/issues/{issues[0]['number']}", {"body": body})
-    else:
-        api("POST", "/issues", {"title": TITLE, "body": body, "labels": [LABEL]})
-    print(f"POSTED {len(findings)} finding(s)")
-    return 0
+    write_summary(body + "\n")
+    for item in findings:
+        print("::error title=TensorZero merge queue monitor::" + annotation_escape(item))
+    return 1
 
 
 if __name__ == "__main__":

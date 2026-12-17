@@ -97,12 +97,23 @@ class MergeQueueMonitorTest(unittest.TestCase):
                     "conclusion": "cancelled",
                     "created_at": created,
                     "updated_at": created,
+                    "head_sha": "abc123",
                 },
             ]
         }
+
+        def api_for(method, path, payload=None):
+            if path.startswith("/actions/runs?"):
+                return runs
+            if path == "/actions/runs/102/jobs?per_page=100":
+                return {"jobs": []}
+            if path == "/commits/abc123/status":
+                return {"state": "success", "statuses": []}
+            raise AssertionError(path)
+
         with (
             mock.patch.object(monitor, "graphql", return_value=data),
-            mock.patch.object(monitor, "api", return_value=runs),
+            mock.patch.object(monitor, "api", side_effect=api_for),
         ):
             findings = monitor.collect_findings(NOW, 120)
         self.assertEqual(len(findings), 3)
@@ -110,6 +121,41 @@ class MergeQueueMonitorTest(unittest.TestCase):
         self.assertTrue(any("run 100" in finding for finding in findings))
         self.assertTrue(any("run 101" in finding for finding in findings))
         self.assertFalse(any("run 102" in finding for finding in findings))
+
+    def test_collect_findings_reports_cancelled_run_with_real_failure(self):
+        created = (NOW - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
+        data = {"repository": {"pullRequests": {"nodes": []}}}
+        runs = {
+            "workflow_runs": [
+                {
+                    "id": 200,
+                    "name": "General Checks",
+                    "status": "completed",
+                    "conclusion": "cancelled",
+                    "created_at": created,
+                    "updated_at": created,
+                    "head_sha": "deadbeef",
+                }
+            ]
+        }
+
+        def api_for(method, path, payload=None):
+            if path.startswith("/actions/runs?"):
+                return runs
+            if path == "/actions/runs/200/jobs?per_page=100":
+                return {"jobs": [{"name": "lint-rust (1)", "conclusion": "failure"}]}
+            if path == "/commits/deadbeef/status":
+                return {"state": "failure", "statuses": [{"context": "buildkite", "state": "failure"}]}
+            raise AssertionError(path)
+
+        with (
+            mock.patch.object(monitor, "graphql", return_value=data),
+            mock.patch.object(monitor, "api", side_effect=api_for),
+        ):
+            findings = monitor.collect_findings(NOW, 120)
+        self.assertEqual(len(findings), 2)
+        self.assertTrue(any("failed jobs: lint-rust (1)" in finding for finding in findings))
+        self.assertTrue(any("external status failure: buildkite" in finding for finding in findings))
 
     def test_main_fails_with_summary_and_annotation_on_findings(self):
         with tempfile.TemporaryDirectory() as directory:

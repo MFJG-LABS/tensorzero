@@ -95,7 +95,7 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$inspect_output"
-          if ! grep -Eiq '(manifest unknown|not found|name unknown|404)' <<<"$inspect_output"; then
+          if ! grep -Eiq '(manifest unknown|name unknown)' <<<"$inspect_output" && ! grep -Fq "${image}: not found" <<<"$inspect_output"; then
             echo "::error::Could not verify whether release tag exists (registry error); refusing to publish: $image"
             exit 1
           fi

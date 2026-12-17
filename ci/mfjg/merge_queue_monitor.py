@@ -63,6 +63,29 @@ def ts(value):
     return datetime.fromisoformat(value.removesuffix("Z") + "+00:00")
 
 
+def cancelled_run_findings(run):
+    findings = []
+    jobs = api("GET", f"/actions/runs/{run['id']}/jobs?per_page=100").get("jobs", [])
+    failed_jobs = sorted(job["name"] for job in jobs if job.get("conclusion") in {"failure", "timed_out"})
+    if failed_jobs:
+        findings.append(
+            f"merge_group run {run['id']} ({run['name']}) was cancelled after failed jobs: {', '.join(failed_jobs)}"
+        )
+
+    head_sha = run.get("head_sha")
+    if head_sha:
+        status = api("GET", f"/commits/{head_sha}/status")
+        failed_contexts = sorted(
+            item["context"] for item in status.get("statuses", []) if item.get("state") in {"failure", "error"}
+        )
+        if failed_contexts:
+            findings.append(
+                f"merge_group run {run['id']} ({run['name']}) was cancelled after external status failure: "
+                f"{', '.join(failed_contexts)}"
+            )
+    return findings
+
+
 def collect_findings(now, stuck_minutes):
     stuck_before = now - timedelta(minutes=stuck_minutes)
     findings = set()
@@ -101,14 +124,14 @@ def collect_findings(now, stuck_minutes):
         created = ts(run["created_at"])
         if run["status"] == "in_progress" and created < stuck_before:
             findings.add(f"merge_group run {run['id']} ({run['name']}) still in progress since {run['created_at']}")
-        # cancel-stale-merge-queue cancels group runs when an entry is dequeued or
-        # invalidated, so only real failures indicate a queue problem.
-        if run.get("conclusion") in {"failure", "timed_out"}:
-            age = now - created
-            if age < timedelta(hours=6):
-                findings.add(
-                    f"merge_group run {run['id']} ({run['name']}) concluded {run['conclusion']} at {run['updated_at']}"
-                )
+        conclusion = run.get("conclusion")
+        age = now - created
+        if conclusion in {"failure", "timed_out"} and age < timedelta(hours=6):
+            findings.add(f"merge_group run {run['id']} ({run['name']}) concluded {conclusion} at {run['updated_at']}")
+        elif conclusion == "cancelled" and age < timedelta(hours=6):
+            # Stale queue invalidations cancel runs normally, but a cancellation after a
+            # failed job or external status indicates a real queue failure.
+            findings.update(cancelled_run_findings(run))
 
     return sorted(findings)
 

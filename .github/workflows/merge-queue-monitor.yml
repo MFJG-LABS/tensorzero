@@ -17,7 +17,6 @@ on:
 permissions:
   actions: read # read merge_group run status
   contents: read # checkout the monitor script
-  issues: write # zizmor: ignore[excessive-permissions] # create/update the monitoring issue
   pull-requests: read # read PR queue entries
 
 concurrency:

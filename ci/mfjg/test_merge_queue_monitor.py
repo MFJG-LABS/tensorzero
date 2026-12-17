@@ -129,6 +129,8 @@ class MergeQueueMonitorTest(unittest.TestCase):
 
     def test_collect_findings_reports_cancelled_run_with_real_failure(self):
         created = (NOW - timedelta(minutes=30)).isoformat().replace("+00:00", "Z")
+        before = (NOW - timedelta(minutes=31)).isoformat().replace("+00:00", "Z")
+        after = (NOW - timedelta(minutes=29)).isoformat().replace("+00:00", "Z")
         data = {"repository": {"pullRequests": {"nodes": []}}}
         runs = {
             "workflow_runs": [
@@ -168,6 +170,18 @@ class MergeQueueMonitorTest(unittest.TestCase):
                         "created_at": created,
                         "updated_at": created,
                     },
+                    {
+                        "context": "early-check",
+                        "state": "failure",
+                        "created_at": before,
+                        "updated_at": before,
+                    },
+                    {
+                        "context": "late-check",
+                        "state": "failure",
+                        "created_at": after,
+                        "updated_at": after,
+                    },
                 ]
             raise AssertionError(path)
 
@@ -179,6 +193,8 @@ class MergeQueueMonitorTest(unittest.TestCase):
         self.assertEqual(len(findings), 2)
         self.assertTrue(any("failed jobs: lint-rust (1)" in finding for finding in findings))
         self.assertTrue(any("external status failure: buildkite" in finding for finding in findings))
+        self.assertFalse(any("early-check" in finding for finding in findings))
+        self.assertFalse(any("late-check" in finding for finding in findings))
 
     def test_main_fails_with_summary_and_annotation_on_findings(self):
         with tempfile.TemporaryDirectory() as directory:

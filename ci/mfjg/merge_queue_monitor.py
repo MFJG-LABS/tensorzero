@@ -81,8 +81,8 @@ def cancelled_run_findings(run):
     if head_sha:
         run_created = ts(run["created_at"])
         run_updated = ts(run.get("updated_at") or run["created_at"])
-        window_start = run_created - timedelta(minutes=5)
-        window_end = run_updated + timedelta(minutes=5)
+        window_start = run_created
+        window_end = run_updated
         statuses = api("GET", f"/commits/{head_sha}/statuses?per_page=100")
         failed_contexts = set()
         for item in statuses if isinstance(statuses, list) else []:

@@ -1,0 +1,163 @@
+TensorZero E2E access recovery — local snapshot 0b12d6757
+========================================================
+The launcher uses a private Git archive, not the active checkout, and runs
+local tests only. Exporting secrets before running it does not enable live mode.
+Review ci/mfjg/GOVERNANCE.md before using any external infrastructure.
+
+Setup from the repository root
+------------------------------
+Use Python 3.11+, Docker Desktop (desktop-linux context, recent Compose v2
+or newer), uv, Rust with cargo-nextest, Node 24.13.0 and pnpm 10.33.0 on PATH.
+The following variables contain no credentials:
+    d="$HOME/.config/tz-local-e2e"
+    tz="$PWD/ci/mfjg/local-e2e/tz"
+    fixtures="$d/main/ui/fixtures"
+
+If the snapshot and projects already exist, skip installation. Check their
+status with "$tz" rust status and "$tz" ui status. Do not replace an existing
+snapshot, image tag or database. The local source and images must match.
+
+For a fresh installation only, run the following from the repository root.
+Stop on any error. The source commit must be available in the fork's Git history.
+    (umask 077; mkdir -p "$HOME/.config" && mkdir "$d" && mkdir "$d/main" &&
+      git archive --format=tar -o "$d/main.tar" 0b12d6757264b8deb5f61d0e1d9b64cb6897764e &&
+      tar -xf "$d/main.tar" -C "$d/main")
+    docker --context desktop-linux build -t tz-local/fixtures:0b12d6757 \
+      -f ci/mfjg/local-e2e/Dockerfile.fixtures "$d/main"
+    docker --context desktop-linux build -t tz-local/mock:0b12d6757 \
+      -f "$d/main/crates/tensorzero-core/tests/mock-provider-api/Dockerfile" "$d/main"
+    docker --context desktop-linux build --build-arg PROFILE=dev \
+      -t tz-local/gateway:0b12d6757 -f "$d/main/crates/gateway/Dockerfile" "$d/main"
+    (cd "$d/main/crates" && pnpm --dir .. install --frozen-lockfile &&
+      pnpm --dir tensorzero-node build:debug && pnpm --dir ../ui exec playwright install chromium &&
+      cargo build-e2e --locked &&
+      uv sync --project tensorzero-python --locked --config-setting 'build-args=--profile=dev --features e2e_tests')
+
+The local fixture Dockerfile installs pinned uv from PyPI instead of pulling
+the uv image from GHCR. No credentials are needed for this substitution.
+Inspect the two configurations with "$tz" rust config and "$tz" ui config.
+Initialize one project at a time, stopping it before initializing the other:
+    "$tz" rust db && "$tz" rust prepare && "$tz" rust stop
+    "$tz" ui db && "$tz" ui prepare && "$tz" ui stop
+Use start, not db or prepare, to resume a migrated project. Logs and migration
+and seed markers belong in the private directory, never in version control.
+
+1. Restore fixture access first (no model-provider key needed)
+------------------------------------------------------------
+HTTP 401 or 403 on fixture requests does not by itself identify whether the
+bucket, a proxy or an access policy denied access.
+
+From the host, probe the exact manifest URLs without loading a database:
+(cd "$fixtures" && python3 -B - <<'PY'
+from download_fixtures_consts import R2_PUBLIC_BUCKET_URL, SMALL_FIXTURES, LARGE_FIXTURES
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+for name in (next(iter(SMALL_FIXTURES)), LARGE_FIXTURES[0]):
+    for method in ("HEAD", "GET"):
+        headers = {"Range": "bytes=0-15"} if method == "GET" else {}
+        try:
+            req = Request(f"{R2_PUBLIC_BUCKET_URL}/{name}", headers=headers, method=method)
+            with urlopen(req, timeout=15) as response:
+                print(name, method, response.status, "ETag present:", bool(response.headers.get("ETag")))
+        except HTTPError as error:
+            print(name, method, error.code)
+PY
+)
+
+Expect HEAD 200 with an ETag and GET 200 or 206. If denied, give the bucket
+maintainer the UTC timestamp, object names, methods and status codes. Confirm
+the current public URL and object versions in download_fixtures_consts.py.
+If only Docker fails, check Docker Desktop's approved proxy, DNS and egress
+configuration. Do not disable TLS checks or make a private bucket public.
+
+After access is restored, preflight all 13 small and 12 large files on the
+host and in the local fixture image before seeding. These commands download
+data and verify ETags but do not connect to the databases:
+    (cd "$fixtures" && uv run ./download-small-fixtures-http.py && uv run ./download-large-fixtures-http.py)
+    docker --context desktop-linux run --rm -v "$fixtures:/fixtures" -w /fixtures \
+      -e UV_PROJECT_ENVIRONMENT=/tmp/fixtures-venv tz-local/fixtures:0b12d6757 \
+      sh -ec 'uv run ./download-small-fixtures-http.py && uv run ./download-large-fixtures-http.py'
+
+If public access is intentionally disabled:
+  * Request read-only access to the tensorzero-fixtures bucket from its owner,
+    or an authorized snapshot with a trusted checksum manifest. A personal R2
+    token for a different account does not grant access to this bucket.
+  * The authenticated download-small-fixtures.py and download-large-fixtures.py
+    use s5cmd with R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY, but BOTH still
+    call public HEAD for ETags. The launcher also forces public HTTP, strips
+    R2 variables and runs HTTP preflight even when files are cached.
+  * Before using private access, implement a separate opt-in path for both
+    the host preflight and container loaders. Use authenticated object metadata
+    or the owner's trusted checksums, preserve the small-file rename mapping,
+    and validate every file before loading. Inject keys only into authorized
+    download processes. Never disable integrity checks or forge seed markers.
+    This alternative is not implemented by the current launcher.
+
+2. Seed and verify the two local projects separately
+----------------------------------------------------
+Both loaders truncate test tables. Only proceed if the data is disposable.
+Use Docker context desktop-linux. Never point loaders at shared services.
+Stop on a failed check or seed, run the matching stop command, and investigate.
+The two stacks share ports. Never start both at once.
+
+    "$tz" rust start && "$tz" rust check && "$tz" rust seed
+    "$tz" rust status
+    "$tz" rust test
+    "$tz" rust postgres
+    "$tz" rust python
+    "$tz" rust python-pg
+    "$tz" rust stop
+
+    "$tz" ui start && "$tz" ui check && "$tz" ui seed
+    "$tz" ui status
+    "$tz" ui test
+    "$tz" ui browser
+    "$tz" ui stop
+
+Expect tz-local-rust with tensorzero_e2e_tests (ClickHouse) and
+tensorzero-e2e-tests (Postgres); tz-local-ui uses tensorzero_ui_fixtures.
+Rust fixture services should be healthy after seeding; the UI fixture job
+should exit 0. Confirm a known fixture record in each intended database and
+rerun failed tests. A health check or .migrated file alone is not proof.
+After a successful seed, omit seed on restarts. A failed load can be partial.
+Do not remove markers or volumes to force a retry. The native-port 9000
+migration test is excluded by the launcher and remains a separate issue.
+
+3. Enable live providers only in a separately authorized environment
+-------------------------------------------------------------------
+Use a trusted, isolated runner with a test budget and test-only accounts.
+The local launcher filters inherited variables, removes cloud mounts and
+configures mock routes. It cannot run the full live matrix. Do not pass an
+entire shell environment into it. The upstream live-tests job is restricted
+to tensorzero/tensorzero; adding secrets to the fork alone will not run it.
+
+  1. Pick the providers and tests. Review these paths under $d/main:
+       .github/workflows/live-tests.yml (required inputs and mappings)
+       .github/workflows/ui-tests-e2e.yml (browser and storage requirements)
+       crates/tensorzero-core/tests/e2e/docker-compose.live.yml
+       crates/.config/nextest.toml and crates/.cargo/config.toml
+     Use an authorized upstream run or a reviewed fork-specific job. Build
+     matching images for the tested SHA; verify isolated databases, fixture
+     access, provider-proxy configuration and any cache permissions separately.
+  2. Ask the account owner for the minimum model, project, region, quota and
+     endpoint permissions. Examples: OPENAI_API_KEY, ANTHROPIC_API_KEY,
+     GOOGLE_AI_STUDIO_API_KEY, FIREWORKS_API_KEY plus FIREWORKS_ACCOUNT_ID.
+     CI maps AZURE_API_KEY_NEW to AZURE_API_KEY. Check AWS region and Bedrock
+     access, GCP service identity and VLLM_API_BASE where applicable. A key
+     without access to the configured model or deployment is insufficient.
+  3. Use protected CI secrets or a secret manager to inject only required
+     values into the gateway and test runner at runtime. For file credentials
+     use a temporary restricted read-only mount and the correct in-container
+     paths. Never commit or paste secrets, dump the environment or resolved
+     Compose config, enable shell tracing, or expose secrets to untrusted PRs.
+  4. Check required names are nonempty without logging values. Verify actual
+     routing, then with cost approval run one inexpensive, uncached, non-mock
+     test per provider. Confirm a real provider request and successful response.
+     For 401 check injection, expiry and account; for 403 check permissions,
+     model access and region; for 429 check quotas and rate limits.
+  5. Expand only after the smoke checks pass. Run the E2E profile for both
+     backends, then separately cover live batch, optimization, evaluations
+     and other applicable profiles. Batch and training can incur additional
+     charges. Mock/cache hits are not live verification. Autopilot requires
+     separate private access. Record SHA, backend, provider, pass/fail/skip
+     totals and blockers without secrets; revoke temporary access afterward.

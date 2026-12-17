@@ -1,0 +1,363 @@
+#!/usr/bin/env python3
+import json
+import os
+import socket
+import subprocess as sp
+import sys
+import time
+import urllib.request
+from pathlib import Path
+from urllib.parse import urlsplit
+
+root = Path.home() / ".config" / "tz-local-e2e"
+src = root / "main"
+crates = src / "crates"
+os.umask(0o077)
+if not (crates / "Cargo.toml").is_file():
+    sys.exit("Missing private test snapshot. Follow E2E-ACCESS.txt before running tz.")
+if len(sys.argv) < 3 or sys.argv[1] not in ("rust", "ui"):
+    sys.exit("tz rust|ui config|db|check|prepare|seed|start|stop|status|test|python|browser|postgres")
+mode, action = sys.argv[1:3]
+rust = mode == "rust"
+name = "tz-local-" + mode
+base = crates / "tensorzero-core/tests/e2e" if rust else src / "ui/fixtures"
+pg = "tensorzero-e2e-tests" if rust else "tensorzero_ui_fixtures"
+ch = "tensorzero_e2e_tests" if rust else "tensorzero_ui_fixtures"
+env = {k: os.environ[k] for k in ("HOME", "PATH", "USER", "TMPDIR", "LANG") if k in os.environ}
+
+
+def require(ok, msg):
+    if not ok:
+        sys.exit(msg)
+
+
+def output(*args):
+    return sp.check_output(args, text=True, env=env).strip()
+
+
+require(output("docker", "context", "show") == "desktop-linux", "Unexpected Docker context")
+docker = ["docker", "--context", "desktop-linux"]
+compose = docker + ["compose", "-p", name, "--env-file", "/dev/null", "--project-directory", str(base), "-f"]
+model = json.loads(
+    output(*compose, str(base / "docker-compose.yml"), "config", "--no-env-resolution", "--format", "json")
+)
+services = model["services"]
+network = name + "_default"
+model["networks"] = {"default": {"name": network}}
+model["volumes"] = {k: {"name": name + "_" + k} for k in ("chdata", "pgdata")}
+loop = socket.inet_ntoa(bytes((127, 0, 0, 1)))
+for key, svc in services.items():
+    for field in ("container_name", "env_file", "build"):
+        svc.pop(field, None)
+    image = next(
+        (
+            i
+            for k, i in [("gateway", "gateway"), ("mock-provider", "mock"), ("fixtures", "fixtures")]
+            if key.startswith(k)
+        ),
+        None,
+    )
+    if image:
+        svc["image"] = f"tz-local/{image}:0b12d6757"
+        svc["pull_policy"] = "never"
+    e = svc.setdefault("environment", {})
+    for k in list(e):
+        if k.startswith(("R2_", "GOOGLE_", "GCP_")):
+            del e[k]
+    if key.startswith("fixtures"):
+        e["TENSORZERO_DOWNLOAD_FIXTURES_WITHOUT_CREDENTIALS"] = "1"
+        e["UV_PROJECT_ENVIRONMENT"] = "/tmp/fixtures-venv"
+    if key == "gateway":
+        e.update(
+            TENSORZERO_INTERNAL_MOCK_PROVIDER_API="http://mock-provider-api:3030",
+            FIREWORKS_ACCOUNT_ID="not_used",
+            FIREWORKS_API_KEY="not_used",
+            OPENAI_API_KEY="not_used",
+        )
+    mounts = []
+    for v in svc.get("volumes", []):
+        if v["target"] in ("/root/.aws", "/app/gcp_jwt_key.json"):
+            continue
+        p = Path(v["source"]).resolve()
+        require(p.is_relative_to(src), "Unexpected bind mount")
+        if not p.exists() and key == "clickhouse" and p.name == "users.xml":
+            continue
+        require(p.exists(), "Missing bind mount " + str(p))
+        v["read_only"] = v["target"] != "/fixtures"
+        mounts.append(v)
+    if key in ("clickhouse", "postgres"):
+        vol, target = (
+            ("chdata", "/var/lib/clickhouse") if key == "clickhouse" else ("pgdata", "/var/lib/postgresql/data")
+        )
+        mounts.append(dict(type="volume", source=vol, target=target))
+    svc["volumes"] = mounts
+    ports = []
+    for port in svc.get("ports", []):
+        n = int(port["published"])
+        if n in (9000, 9001, 11211, 55679):
+            continue
+        port.update(host_ip=loop, published=str({6379: 16379, 8000: 18000}.get(n, n)))
+        ports.append(port)
+    svc["ports"] = ports
+
+
+def dc(*args, capture=False):
+    return sp.run(
+        compose + ["-", *args],
+        input=json.dumps(model),
+        text=True,
+        env=env,
+        check=True,
+        stdout=sp.PIPE if capture else None,
+    ).stdout
+
+
+resolved = json.loads(dc("config", "--format", "json", capture=True))
+require(resolved["networks"]["default"]["name"] == network, "Network mismatch")
+for k, s in resolved["services"].items():
+    require(set(s.get("networks", {})) == {"default"} and not s.get("network_mode"), "Unexpected network")
+    require(all(p["host_ip"] == loop for p in s.get("ports", [])), "Nonlocal port")
+    for field, host, db in [
+        ("TENSORZERO_POSTGRES_URL", "postgres", pg),
+        ("TENSORZERO_CLICKHOUSE_URL", "clickhouse", ch),
+    ]:
+        if field in s.get("environment", {}):
+            u = urlsplit(s["environment"][field])
+            require(u.hostname == host and u.path == "/" + db, "Unexpected database destination")
+require(services["fixtures"]["environment"]["CLICKHOUSE_HOST"] == "clickhouse", "Unexpected fixture host")
+require(ch in " ".join(services["fixtures"]["command"]) or not rust, "Unexpected fixture database")
+require(services["postgres"]["environment"]["POSTGRES_DB"] == pg, "Unexpected Postgres database")
+
+
+def inspect(kind, obj):
+    return json.loads(output(*docker, kind, "inspect", obj))[0]
+
+
+def verify():
+    net = inspect("network", network)
+    require(net["Labels"]["com.docker.compose.project"] == name, "Foreign network")
+    for ident in net["Containers"]:
+        require(
+            inspect("container", ident)["Config"]["Labels"]["com.docker.compose.project"] == name,
+            "Foreign network member",
+        )
+    ids = []
+    for key, vol in [("clickhouse", "chdata"), ("postgres", "pgdata")]:
+        ident = dc("ps", "-q", key, capture=True).strip()
+        c = inspect("container", ident)
+        require(
+            c["Config"]["Labels"]["com.docker.compose.project"] == name
+            and c["State"]["Health"]["Status"] == "healthy"
+            and set(c["NetworkSettings"]["Networks"]) == {network},
+            "Wrong DB or unhealthy",
+        )
+        v = name + "_" + vol
+        require(
+            inspect("volume", v)["Labels"]["com.docker.compose.project"] == name
+            and any(m.get("Name") == v for m in c["Mounts"]),
+            "Foreign data volume",
+        )
+        ids.append(ident)
+    print(name, "verified:", network, ch, pg, flush=True)
+    return ids
+
+
+marker = root / (mode + ".seeded")
+ready = root / (mode + ".migrated")
+
+
+def up(*keys):
+    dc("up", "-d", "--no-deps", "--no-build", "--wait", "--wait-timeout", "900", *keys)
+
+
+def free(port):
+    with socket.socket() as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((loop, port))
+        s.listen(1)
+
+
+if action == "config":
+    for key, s in resolved["services"].items():
+        print(
+            key, s["image"], [p["published"] for p in s.get("ports", [])], [v["target"] for v in s.get("volumes", [])]
+        )
+elif action == "db":
+    require(not marker.exists() and not dc("ps", "-aq", capture=True).strip(), "Not a fresh project")
+    for kind in ("network", "volume"):
+        require(not output(*docker, kind, "ls", "-q", "--filter", "name=" + name), "Existing Docker resources")
+    for s in services.values():
+        for p in s["ports"]:
+            free(int(p["published"]))
+    if rust:
+        free(3000)
+    up("clickhouse", "postgres")
+    verify()
+elif action == "check":
+    verify()
+elif action == "status":
+    dc("ps", "-a")
+elif action == "stop":
+    dc("stop", "--timeout", "30")
+elif action == "prepare":
+    require(not ready.exists(), "Already prepared; use start")
+    ids = verify()
+    up(*[k for k in services if k not in ("postgres", "clickhouse", "gateway") and not k.startswith("fixtures")])
+    if not rust:
+        up("gateway")
+    require(verify() == ids, "Database changed")
+    ready.write_text(json.dumps(ids))
+elif action == "seed":
+    require(not marker.exists(), "Already seeded; use start")
+    ids = json.loads(ready.read_text())
+    require(verify() == ids, "Database identity changed")
+    for size in ("small", "large"):
+        sp.run(
+            ["uv", "run", f"./download-{size}-fixtures-http.py"],
+            cwd=src / "ui/fixtures",
+            env=env,
+            timeout=1200,
+            check=True,
+        )
+    require(verify() == ids, "Database changed")
+    if rust:
+        up("fixtures")
+        require(verify() == ids, "Database changed")
+        up("fixtures-postgres")
+    else:
+        dc("up", "-d", "--no-build", "--no-deps", "fixtures")
+        result = sp.run(
+            ["docker", "--context", "desktop-linux", "wait", dc("ps", "-aq", "fixtures", capture=True).strip()],
+            capture_output=True,
+            text=True,
+            timeout=1200,
+            check=True,
+            env=env,
+        )
+        require(result.stdout.strip() == "0", "UI fixture job failed")
+    marker.write_text(json.dumps(ids))
+elif action == "start":
+    ids = json.loads(ready.read_text())
+    dc("start", "clickhouse", "postgres")
+    for _ in range(60):
+        if all(inspect("container", i)["State"]["Health"]["Status"] == "healthy" for i in ids):
+            break
+        time.sleep(1)
+    require(verify() == ids, "Database identity changed")
+    up(*[k for k in services if k not in ("postgres", "clickhouse") and not k.startswith(("fixtures", "gateway-"))])
+else:
+    require(verify() == json.loads(ready.read_text()), "Database identity changed")
+    if not marker.exists():
+        print("UNSEEDED: fixture-dependent checks may fail", flush=True)
+    for key, db, port in [("CLICKHOUSE", "clickhouse", 8123), ("POSTGRES", "postgres", 5432)]:
+        field = "TENSORZERO_" + key + "_URL"
+        env[field] = services["gateway-" + db + "-migrations" if rust else "gateway"]["environment"][field].replace(
+            "@" + db + ":", "@" + loop + ":"
+        )
+    env.update(
+        DATABASE_URL=env["TENSORZERO_POSTGRES_URL"],
+        TENSORZERO_GATEWAY_URL=f"http://{loop}:3000",
+        AWS_EC2_METADATA_DISABLED="true",
+        AWS_SHARED_CREDENTIALS_FILE="/dev/null",
+        AWS_CONFIG_FILE="/dev/null",
+        CI="1",
+    )
+    os.chdir(crates if rust else src / "ui")
+    if rust:
+        env.update(
+            TENSORZERO_INTERNAL_MOCK_PROVIDER_API=f"http://{loop}:3030",
+            TENSORZERO_VALKEY_URL=f"redis://{loop}:16379",
+            TENSORZERO_MINIO_URL=f"http://{loop}:18000",
+            TENSORZERO_TEMPO_URL=f"http://{loop}:3200",
+            OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=f"http://{loop}:4317",
+        )
+        require(
+            action in ("test", "python", "python-pg", "postgres", "gateway", "gateway-pg", "list"),
+            "Unknown Rust action",
+        )
+        ispg = action in ("postgres", "gateway-pg", "python-pg")
+        if ispg:
+            env["TENSORZERO_INTERNAL_TEST_OBSERVABILITY_BACKEND"] = "postgres"
+        if action == "list":
+            sys.exit(
+                sp.call(
+                    ["cargo", "nextest", "list", "--features", "e2e_tests", "-E", "binary(e2e) & test(postgres)"],
+                    env=env,
+                )
+            )
+        free(3000)
+        server = sp.Popen(
+            ["cargo", "run-e2e-postgres" if ispg else "run-e2e"],
+            env=dict(env, TENSORZERO_GATEWAY_BIND_ADDRESS=loop + ":3000"),
+            stdout=(root / "gateway.log").open("w"),
+            stderr=sp.STDOUT,
+        )
+        try:
+            for _ in range(180):
+                require(server.poll() is None, "Gateway exited; check private gateway log")
+                try:
+                    with urllib.request.urlopen(env["TENSORZERO_GATEWAY_URL"] + "/health", timeout=2) as r:
+                        if r.status == 200:
+                            break
+                except OSError:
+                    time.sleep(1)
+            else:
+                sys.exit("Gateway timeout")
+            require(
+                ("Observability Backend: " + ("Postgres" if ispg else "ClickHouse"))
+                in (root / "gateway.log").read_text(),
+                "Unexpected gateway backend",
+            )
+            print("Gateway healthy", flush=True)
+            if action.startswith("gateway"):
+                sys.exit(server.wait())
+            if action in ("python", "python-pg"):
+                os.chdir(crates / "tensorzero-python")
+                cmd = [
+                    ".venv/bin/python",
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "tests/test_client.py::test_async_basic_inference",
+                    "-k",
+                    "HttpGateway",
+                ]
+            elif ispg:
+                cmd = [
+                    "cargo",
+                    "test-e2e-fast",
+                    "-E",
+                    "binary(e2e) & test(datapoint_lifecycle_insert_get_delete_postgres)",
+                ]
+            else:
+                print("Excluding native :9000 migration manager; port not assigned to this project.", flush=True)
+                cmd = [
+                    "cargo",
+                    "test-clickhouse",
+                    "--retries",
+                    "0",
+                    "--no-fail-fast",
+                    "-E",
+                    "not test(test_clickhouse_migration_manager)",
+                ]
+            sys.exit(sp.call(cmd, env=env))
+        finally:
+            if server.poll() is None:
+                server.terminate()
+                server.wait(timeout=60)
+    require(action in ("test", "browser"), "Unknown UI action")
+    require(
+        inspect("container", dc("ps", "-q", "gateway", capture=True).strip())["State"]["Health"]["Status"] == "healthy",
+        "UI gateway unhealthy",
+    )
+    if action == "browser":
+        free(5173)
+        with socket.socket(socket.AF_INET6) as s:
+            s.bind(("::1", 5173))
+    sys.exit(
+        sp.call(
+            ["pnpm", "exec"]
+            + (["playwright", "test", "homePage.spec.ts"] if action == "browser" else ["vitest", "run"]),
+            env=env,
+        )
+    )

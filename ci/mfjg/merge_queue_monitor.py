@@ -79,14 +79,22 @@ def cancelled_run_findings(run):
 
     head_sha = run.get("head_sha")
     if head_sha:
-        status = api("GET", f"/commits/{head_sha}/status")
-        failed_contexts = sorted(
-            item["context"] for item in status.get("statuses", []) if item.get("state") in {"failure", "error"}
-        )
+        run_created = ts(run["created_at"])
+        run_updated = ts(run.get("updated_at") or run["created_at"])
+        window_start = run_created - timedelta(minutes=5)
+        window_end = run_updated + timedelta(minutes=5)
+        statuses = api("GET", f"/commits/{head_sha}/statuses?per_page=100")
+        failed_contexts = set()
+        for item in statuses if isinstance(statuses, list) else []:
+            if item.get("state") not in {"failure", "error"}:
+                continue
+            stamp = item.get("updated_at") or item.get("created_at")
+            if stamp and window_start <= ts(stamp) <= window_end:
+                failed_contexts.add(item["context"])
         if failed_contexts:
             findings.append(
                 f"merge_group run {run['id']} ({run['name']}) was cancelled after external status failure: "
-                f"{', '.join(failed_contexts)}"
+                f"{', '.join(sorted(failed_contexts))}"
             )
     return findings
 

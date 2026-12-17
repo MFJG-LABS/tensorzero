@@ -112,8 +112,8 @@ class MergeQueueMonitorTest(unittest.TestCase):
                         {"name": "security", "conclusion": "failure"},
                     ]
                 }
-            if path == "/commits/abc123/status":
-                return {"state": "success", "statuses": []}
+            if path == "/commits/abc123/statuses?per_page=100":
+                return []
             raise AssertionError(path)
 
         with (
@@ -154,8 +154,21 @@ class MergeQueueMonitorTest(unittest.TestCase):
                         {"name": "lint-rust (1)", "conclusion": "failure"},
                     ]
                 }
-            if path == "/commits/deadbeef/status":
-                return {"state": "failure", "statuses": [{"context": "buildkite", "state": "failure"}]}
+            if path == "/commits/deadbeef/statuses?per_page=100":
+                return [
+                    {
+                        "context": "buildkite",
+                        "state": "failure",
+                        "created_at": created,
+                        "updated_at": created,
+                    },
+                    {
+                        "context": "buildkite",
+                        "state": "success",
+                        "created_at": created,
+                        "updated_at": created,
+                    },
+                ]
             raise AssertionError(path)
 
         with (

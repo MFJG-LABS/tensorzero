@@ -79,7 +79,7 @@ class SyntheticProviderTest(unittest.TestCase):
             failed.exception.close()
         self.assertEqual(self.server.attempts, ["exhausted-fail-0", "exhausted-fail-1"])
 
-    def test_generated_config_is_secrets_free_and_reproduces_seven_routes(self):
+    def test_generated_config_is_secrets_free_and_reproduces_current_routes(self):
         document = tomllib.loads(config())
         expected = json.loads(Path(__file__).with_name("baseline.json").read_text())["function_provider_counts"]
         self.assertEqual(set(document["functions"]), set(expected))

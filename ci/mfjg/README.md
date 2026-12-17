@@ -3,7 +3,7 @@
 This fork preserves upstream history and the deployed `2026.6.0` source at
 `62eb8f63e8ec62018d70420dbf1a8c5d1c026315`. Develop on `mfjg/*` branches; keep
 upstream `main` as the comparison point. `baseline.json` records the original
-image digest and the seven function names plus one synthetic exhaustion route
+image digest and the eight function names plus one synthetic exhaustion route
 (`exhausted`) with their routing widths used for parity. It contains no
 private runtime configuration or credentials.
 
@@ -33,7 +33,7 @@ Receipts record both image identities with their architecture and OS plus
 the Docker daemon version, so the parity comparison is machine-checkable on
 any carrier.
 
-The gate exercises chat and SSE streaming for all seven functions, ordered
+The gate exercises chat and SSE streaming for all eight functions, ordered
 fallbacks through each routing slot, usage, a tool call, JSON output, and
 terminal exhaustion of a route with no success provider. It
 checks the actual provider request sequence, not just the final response.
@@ -77,9 +77,13 @@ is source traceability without a bit-identical rebuild claim. The temporary
 CI image is never pushed and is not a release. Before publishing a release,
 update the workspace/package versions consistently to `2026.6.0-mfjg.N`, run the upstream required Rust
 checks and the synthetic gate on the exact revision, and review the final diff.
-Publish to `ghcr.io/mfjg-labs/tensorzero-gateway`; deployment must use its
-registry digest. Never overwrite or publish under upstream TensorZero tags.
-Pin and retain the build base-image identities in release provenance as well.
+After qualification, dispatch `.github/workflows/publish-mfjg-gateway.yml` from
+that exact `refs/heads/mfjg/...` ref with the accepted non-secret
+`qualification_reference` input. Publishing waits for reviewer approval in the
+protected `mfjg-gateway-release` environment (branch policy `mfjg/*`), and the
+run name includes the exact source SHA. Deployment must use its registry digest.
+Never overwrite or publish under upstream TensorZero tags. Pin and retain the
+build base-image identities in release provenance as well.
 
 Keep existing ClickHouse `ModelInference` history intact. A gateway rebuild
 does not authorize a schema migration, table rewrite, credential change or

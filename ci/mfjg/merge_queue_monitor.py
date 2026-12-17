@@ -17,6 +17,7 @@ OWNER, _, NAME = REPO.partition("/")
 DRY_RUN = os.environ.get("DRY_RUN", "false").lower() == "true"
 STUCK_MINUTES = int(os.environ.get("STUCK_MINUTES", "120"))
 STUCK_STATES = {"AWAITING_CHECKS", "LOCKED"}
+AGGREGATE_GATE_JOBS = {"General Checks", "check-all-general-jobs-passed", "security"}
 
 
 def api(method, path, payload=None):
@@ -63,6 +64,41 @@ def ts(value):
     return datetime.fromisoformat(value.removesuffix("Z") + "+00:00")
 
 
+def cancelled_run_findings(run):
+    findings = []
+    jobs = api("GET", f"/actions/runs/{run['id']}/jobs?per_page=100").get("jobs", [])
+    failed_jobs = sorted(
+        job["name"]
+        for job in jobs
+        if job.get("conclusion") in {"failure", "timed_out"} and job["name"] not in AGGREGATE_GATE_JOBS
+    )
+    if failed_jobs:
+        findings.append(
+            f"merge_group run {run['id']} ({run['name']}) was cancelled after failed jobs: {', '.join(failed_jobs)}"
+        )
+
+    head_sha = run.get("head_sha")
+    if head_sha:
+        run_created = ts(run["created_at"])
+        run_updated = ts(run.get("updated_at") or run["created_at"])
+        window_start = run_created
+        window_end = run_updated
+        statuses = api("GET", f"/commits/{head_sha}/statuses?per_page=100")
+        failed_contexts = set()
+        for item in statuses if isinstance(statuses, list) else []:
+            if item.get("state") not in {"failure", "error"}:
+                continue
+            stamp = item.get("updated_at") or item.get("created_at")
+            if stamp and window_start <= ts(stamp) <= window_end:
+                failed_contexts.add(item["context"])
+        if failed_contexts:
+            findings.append(
+                f"merge_group run {run['id']} ({run['name']}) was cancelled after external status failure: "
+                f"{', '.join(sorted(failed_contexts))}"
+            )
+    return findings
+
+
 def collect_findings(now, stuck_minutes):
     stuck_before = now - timedelta(minutes=stuck_minutes)
     findings = set()
@@ -101,12 +137,14 @@ def collect_findings(now, stuck_minutes):
         created = ts(run["created_at"])
         if run["status"] == "in_progress" and created < stuck_before:
             findings.add(f"merge_group run {run['id']} ({run['name']}) still in progress since {run['created_at']}")
-        if run.get("conclusion") in {"failure", "cancelled", "timed_out"}:
-            age = now - created
-            if age < timedelta(hours=6):
-                findings.add(
-                    f"merge_group run {run['id']} ({run['name']}) concluded {run['conclusion']} at {run['updated_at']}"
-                )
+        conclusion = run.get("conclusion")
+        age = now - created
+        if conclusion in {"failure", "timed_out"} and age < timedelta(hours=6):
+            findings.add(f"merge_group run {run['id']} ({run['name']}) concluded {conclusion} at {run['updated_at']}")
+        elif conclusion == "cancelled" and age < timedelta(hours=6):
+            # Stale queue invalidations cancel runs normally, but a cancellation after a
+            # failed job or external status indicates a real queue failure.
+            findings.update(cancelled_run_findings(run))
 
     return sorted(findings)
 

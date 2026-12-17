@@ -5,12 +5,12 @@ import os
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import merge_queue_monitor as monitor
 
-NOW = datetime(2026, 12, 17, 3, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 17, 3, 0, tzinfo=UTC)
 
 
 class MergeQueueMonitorTest(unittest.TestCase):
@@ -110,9 +110,9 @@ class MergeQueueMonitorTest(unittest.TestCase):
                 mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
                 mock.patch.object(monitor, "DRY_RUN", False),
                 mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]),
+                redirect_stdout(stdout),
             ):
-                with redirect_stdout(stdout):
-                    status = monitor.main()
+                status = monitor.main()
             self.assertEqual(status, 1)
             self.assertIn("::error title=TensorZero merge queue monitor::PR #12 is stuck", stdout.getvalue())
             with open(summary, encoding="utf-8") as handle:
@@ -126,9 +126,9 @@ class MergeQueueMonitorTest(unittest.TestCase):
                 mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
                 mock.patch.object(monitor, "DRY_RUN", True),
                 mock.patch.object(monitor, "collect_findings", return_value=["PR #12 is stuck"]),
+                redirect_stdout(stdout),
             ):
-                with redirect_stdout(stdout):
-                    status = monitor.main()
+                status = monitor.main()
             self.assertEqual(status, 0)
             self.assertIn("PR #12 is stuck", stdout.getvalue())
             self.assertFalse(os.path.exists(summary))
@@ -140,9 +140,9 @@ class MergeQueueMonitorTest(unittest.TestCase):
             with (
                 mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}),
                 mock.patch.object(monitor, "collect_findings", return_value=[]),
+                redirect_stdout(stdout),
             ):
-                with redirect_stdout(stdout):
-                    status = monitor.main()
+                status = monitor.main()
             self.assertEqual(status, 0)
             self.assertEqual(stdout.getvalue().strip(), "CLEAR")
             with open(summary, encoding="utf-8") as handle:

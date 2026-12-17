@@ -25,6 +25,20 @@ use super::types::{
     UpdateDatapointsRequest, UpdateDatapointsResponse, UpdateJsonDatapointRequest,
 };
 
+/// Maximum number of datapoints accepted in one update request.
+const MAX_DATAPOINTS_PER_REQUEST: usize = 10_000;
+
+fn validate_update_datapoints_batch_size(count: usize) -> Result<(), Error> {
+    if count > MAX_DATAPOINTS_PER_REQUEST {
+        return Err(Error::new(ErrorDetails::InvalidRequest {
+            message: format!(
+                "At most {MAX_DATAPOINTS_PER_REQUEST} datapoints may be updated in one request (got {count})"
+            ),
+        }));
+    }
+    Ok(())
+}
+
 impl UpdateDatapointRequest {
     pub fn id(&self) -> Uuid {
         match self {
@@ -68,6 +82,7 @@ pub async fn update_datapoints(
             message: "At least one datapoint must be provided".to_string(),
         }));
     }
+    validate_update_datapoints_batch_size(request.datapoints.len())?;
 
     let mut seen_ids = HashSet::new();
     for datapoint in &request.datapoints {
@@ -110,8 +125,8 @@ pub async fn update_datapoints(
         datapoints_vec.into_iter().map(|dp| (dp.id(), dp)).collect();
 
     // Each update will produce two StoredDatapoints: one stale and one updated
-    let mut datapoints: Vec<StoredDatapoint> = Vec::with_capacity(request.datapoints.len() * 2);
-    let mut new_ids: Vec<Uuid> = Vec::with_capacity(request.datapoints.len());
+    let mut datapoints: Vec<StoredDatapoint> = Vec::new();
+    let mut new_ids: Vec<Uuid> = Vec::new();
 
     // Create a timestamp for all the staled_at fields in the query.
     let now_timestamp = Utc::now().format(CLICKHOUSE_DATETIME_FORMAT).to_string();
@@ -416,6 +431,7 @@ pub async fn update_datapoints_metadata(
             message: "At least one datapoint must be provided".to_string(),
         }));
     }
+    validate_update_datapoints_batch_size(request.datapoints.len())?;
 
     let mut seen_ids = HashSet::new();
     for datapoint in &request.datapoints {
@@ -446,7 +462,7 @@ pub async fn update_datapoints_metadata(
     let mut datapoints_map: HashMap<Uuid, StoredDatapoint> =
         datapoints_vec.into_iter().map(|dp| (dp.id(), dp)).collect();
 
-    let mut datapoints: Vec<StoredDatapoint> = Vec::with_capacity(request.datapoints.len());
+    let mut datapoints: Vec<StoredDatapoint> = Vec::new();
 
     for update in request.datapoints {
         let datapoint_id = update.id;
@@ -524,6 +540,14 @@ mod tests {
     use serde_json::json;
     use std::collections::{HashMap, HashSet};
     use std::sync::Arc;
+
+    #[test]
+    fn test_update_datapoints_batch_size_limit() {
+        assert!(validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST).is_ok());
+        let err = validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST + 1)
+            .unwrap_err();
+        assert!(err.to_string().contains("At most"));
+    }
 
     mod file_conversion_tests {
         use super::*;
@@ -2063,6 +2087,23 @@ mod tests {
         use super::*;
         use crate::db::datasets::MockDatasetQueries;
         use crate::endpoints::datasets::v1::types::UpdateDatapointMetadataRequest;
+
+        #[tokio::test]
+        async fn test_update_metadata_rejects_oversized_batch() {
+            let datapoints = (0..=MAX_DATAPOINTS_PER_REQUEST)
+                .map(|i| UpdateDatapointMetadataRequest {
+                    id: Uuid::now_v7(),
+                    metadata: DatapointMetadataUpdate {
+                        name: Some(Some(format!("name-{i}"))),
+                    },
+                })
+                .collect();
+            let request = UpdateDatapointsMetadataRequest { datapoints };
+            let mock_db = MockDatasetQueries::new();
+            let result = update_datapoints_metadata(&mock_db, "test_dataset", request).await;
+            let err = result.unwrap_err();
+            assert!(err.to_string().contains("At most"));
+        }
 
         #[tokio::test]
         async fn test_update_metadata_chat_datapoint() {

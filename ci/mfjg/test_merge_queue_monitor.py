@@ -106,7 +106,12 @@ class MergeQueueMonitorTest(unittest.TestCase):
             if path.startswith("/actions/runs?"):
                 return runs
             if path == "/actions/runs/102/jobs?per_page=100":
-                return {"jobs": []}
+                return {
+                    "jobs": [
+                        {"name": "General Checks", "conclusion": "failure"},
+                        {"name": "security", "conclusion": "failure"},
+                    ]
+                }
             if path == "/commits/abc123/status":
                 return {"state": "success", "statuses": []}
             raise AssertionError(path)
@@ -143,7 +148,12 @@ class MergeQueueMonitorTest(unittest.TestCase):
             if path.startswith("/actions/runs?"):
                 return runs
             if path == "/actions/runs/200/jobs?per_page=100":
-                return {"jobs": [{"name": "lint-rust (1)", "conclusion": "failure"}]}
+                return {
+                    "jobs": [
+                        {"name": "General Checks", "conclusion": "failure"},
+                        {"name": "lint-rust (1)", "conclusion": "failure"},
+                    ]
+                }
             if path == "/commits/deadbeef/status":
                 return {"state": "failure", "statuses": [{"context": "buildkite", "state": "failure"}]}
             raise AssertionError(path)

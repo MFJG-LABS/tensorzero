@@ -17,6 +17,7 @@ OWNER, _, NAME = REPO.partition("/")
 DRY_RUN = os.environ.get("DRY_RUN", "false").lower() == "true"
 STUCK_MINUTES = int(os.environ.get("STUCK_MINUTES", "120"))
 STUCK_STATES = {"AWAITING_CHECKS", "LOCKED"}
+AGGREGATE_GATE_JOBS = {"General Checks", "check-all-general-jobs-passed", "security"}
 
 
 def api(method, path, payload=None):
@@ -66,7 +67,11 @@ def ts(value):
 def cancelled_run_findings(run):
     findings = []
     jobs = api("GET", f"/actions/runs/{run['id']}/jobs?per_page=100").get("jobs", [])
-    failed_jobs = sorted(job["name"] for job in jobs if job.get("conclusion") in {"failure", "timed_out"})
+    failed_jobs = sorted(
+        job["name"]
+        for job in jobs
+        if job.get("conclusion") in {"failure", "timed_out"} and job["name"] not in AGGREGATE_GATE_JOBS
+    )
     if failed_jobs:
         findings.append(
             f"merge_group run {run['id']} ({run['name']}) was cancelled after failed jobs: {', '.join(failed_jobs)}"

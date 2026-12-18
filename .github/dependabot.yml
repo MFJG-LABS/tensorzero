@@ -23,6 +23,15 @@ updates:
     labels: []
     open-pull-requests-limit: 0 # only send security updates
 
+  - package-ecosystem: "docker"
+    directory: "/crates/gateway"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 3
+    labels: []
+    open-pull-requests-limit: 0 # only send security updates
+
   - package-ecosystem: "uv"
     directory: "/"
     schedule:

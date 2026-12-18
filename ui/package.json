@@ -81,7 +81,7 @@
     "@types/node": "^22.16.0",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
-    "@vitest/browser": "^4.0.8",
+    "@vitest/browser": "^4.1.10",
     "@vitest/coverage-v8": "^4.0.8",
     "eslint": "^9.39.4",
     "eslint-plugin-oxlint": "^1.50.0",
@@ -97,7 +97,7 @@
     "vite-plugin-devtools-json": "^1.0.0",
     "vite-plugin-wasm": "^3.5.0",
     "vite-tsconfig-paths": "^5.1.4",
-    "vitest": "^4.0.8"
+    "vitest": "^4.1.11"
   },
   "eslintConfig": {
     "extends": [

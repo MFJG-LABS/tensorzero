@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: Print findings without creating/updating an issue
+        description: Print findings without writing a summary or failing the job
         type: boolean
         default: false
       stuck_minutes:

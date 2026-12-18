@@ -47,7 +47,7 @@ jobs:
 
           # Find running general.yml workflows on merge queue branches
           current_run_id="$CURRENT_RUN_ID"
-          matching_runs=$(echo "$workflow_runs" | jq -r --arg current_run "$current_run_id" '.workflow_runs[] | select(.path == ".github/workflows/general.yml" and .status != "completed" and (.head_branch // "" | test("^gh-readonly-queue/main/pr-")) and (.id | tostring) != $current_run) | "\(.id) \(.head_branch)"')
+          matching_runs=$(echo "$workflow_runs" | jq -r --arg current_run "$current_run_id" '.workflow_runs[] | select(.path == ".github/workflows/general.yml" and .status != "completed" and (.head_branch // "" | test("^gh-readonly-queue/(main|mfjg/main)/pr-")) and (.id | tostring) != $current_run) | "\(.id) \(.head_branch)"')
 
           if [ -n "$matching_runs" ]; then
             echo "Found workflows to cancel:"

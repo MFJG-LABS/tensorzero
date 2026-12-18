@@ -55,7 +55,7 @@ jobs:
             "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/general.yml/runs?status=in_progress&per_page=100")
 
           # Filter for merge queue branches
-          merge_queue_runs=$(echo "$workflow_runs" | jq -r '.workflow_runs[] | select(.head_branch // "" | test("^gh-readonly-queue/main/pr-")) | "\(.id) \(.head_branch) \(.name)"')
+          merge_queue_runs=$(echo "$workflow_runs" | jq -r '.workflow_runs[] | select(.head_branch // "" | test("^gh-readonly-queue/(main|mfjg/main)/pr-")) | "\(.id) \(.head_branch) \(.name)"')
 
           if [ -z "$merge_queue_runs" ]; then
             echo "No running workflows found on merge queue branches"

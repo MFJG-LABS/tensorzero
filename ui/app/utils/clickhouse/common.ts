@@ -19,7 +19,7 @@ export const ZodJsonValueSchema: z.ZodType<JsonValue> = z.lazy(() =>
     z.number(),
     z.boolean(),
     z.null(),
-    z.record(ZodJsonValueSchema),
+    z.record(z.string(), ZodJsonValueSchema),
     z.array(ZodJsonValueSchema),
   ]),
 );
@@ -38,7 +38,7 @@ export type ZodLegacyTextInput = z.infer<typeof legacyTextSchema>;
 export const templateSchema = z.object({
   type: z.literal("template"),
   name: z.string(),
-  arguments: z.record(ZodJsonValueSchema),
+  arguments: z.record(z.string(), ZodJsonValueSchema),
 });
 export type ZodTemplate = z.infer<typeof templateSchema>;
 
@@ -54,7 +54,7 @@ export type ZodDisplayTextInput = z.infer<typeof displayTextInputSchema>;
 export const displayTemplateSchema = z.object({
   type: z.literal("template"),
   name: z.string(),
-  arguments: z.record(ZodJsonValueSchema),
+  arguments: z.record(z.string(), ZodJsonValueSchema),
 });
 export type ZodDisplayTemplate = z.infer<typeof displayTemplateSchema>;
 
@@ -92,15 +92,18 @@ export const thoughtContentSchema = z.object({
   text: z
     .string()
     .nullish()
-    .transform((val) => val ?? undefined),
+    .transform((val) => val ?? undefined)
+    .optional(),
   signature: z
     .string()
     .nullish()
-    .transform((val) => val ?? undefined),
+    .transform((val) => val ?? undefined)
+    .optional(),
   summary: z
     .array(thoughtSummaryBlockSchema)
     .nullish()
-    .transform((val) => val ?? undefined),
+    .transform((val) => val ?? undefined)
+    .optional(),
   provider_type: z.string().optional(),
 });
 export type ZodThoughtContent = z.infer<typeof thoughtContentSchema>;

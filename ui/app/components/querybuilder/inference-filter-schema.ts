@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type {
+  InferenceFilter,
   TagFilter,
   TagComparisonOperator,
   FloatComparisonOperator,
@@ -48,7 +49,10 @@ const demonstrationFilterSchema = z.object({
 });
 
 // Recursive inference filter schema
-export const InferenceFilterSchema: z.ZodTypeAny = z.lazy(() =>
+export const InferenceFilterSchema: z.ZodType<
+  InferenceFilter,
+  InferenceFilter
+> = z.lazy(() =>
   z.union([
     z.discriminatedUnion("type", [
       tagFilterSchema,

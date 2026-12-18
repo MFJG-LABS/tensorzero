@@ -14,7 +14,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 const formSchema = z.object({
-  episodeId: z.string().uuid("Please enter a valid UUID"),
+  episodeId: z.guid("Please enter a valid UUID"),
 });
 
 type FormValues = z.infer<typeof formSchema>;

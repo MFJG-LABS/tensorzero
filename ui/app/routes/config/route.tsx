@@ -50,7 +50,7 @@ import { HelpTooltip } from "~/components/ui/HelpTooltip";
 
 const ConfigEditorSubmissionSchema = z.object({
   toml: z.string(),
-  path_contents: z.record(z.string()),
+  path_contents: z.record(z.string(), z.string()),
   base_signature: z.string(),
 });
 

@@ -46,7 +46,7 @@ function safeJsonParse(value: string, fieldName: string) {
  */
 export const DeleteDatapointFormDataSchema = z.object({
   dataset_name: z.string().min(1, "Dataset name is required"),
-  id: z.string().uuid("Invalid datapoint ID format"),
+  id: z.guid("Invalid datapoint ID format"),
   action: z.literal("delete"),
 });
 
@@ -60,8 +60,8 @@ export type DeleteDatapointFormData = z.infer<
 export const UpdateDatapointFormDataSchema = z.object({
   dataset_name: z.string().min(1, "Dataset name is required"),
   function_name: z.string().min(1, "Function name is required"),
-  id: z.string().uuid("Invalid datapoint ID format"),
-  episode_id: z.string().uuid("Invalid episode ID format").nullish(),
+  id: z.guid("Invalid datapoint ID format"),
+  episode_id: z.guid("Invalid episode ID format").nullish(),
   input: z.custom<Input>((val) => val !== null && typeof val === "object", {
     message: "Input must be a valid object",
   }),
@@ -80,7 +80,7 @@ export type UpdateDatapointFormData = z.infer<
  */
 export const RenameDatapointFormDataSchema = z.object({
   dataset_name: z.string().min(1, "Dataset name is required"),
-  id: z.string().uuid("Invalid datapoint ID format"),
+  id: z.guid("Invalid datapoint ID format"),
   name: z.string(),
   action: z.literal("rename"),
 });

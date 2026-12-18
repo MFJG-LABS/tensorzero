@@ -39,7 +39,7 @@ export async function action({ request }: ActionFunctionArgs) {
       return data(
         {
           success: false,
-          error: `Validation failed: ${error.errors.map((e) => e.message).join(", ")}`,
+          error: `Validation failed: ${error.issues.map((e) => e.message).join(", ")}`,
         },
         { status: 400 },
       );

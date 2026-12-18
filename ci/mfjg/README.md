@@ -72,14 +72,15 @@ profile. It retains source/build identities, parity and bounded cleanup
 receipts in the private run for 14 days; the owner must export accepted
 evidence before expiry and supply external deregistration/daemon teardown
 proof. A timeout, failed cleanup or missing evidence leaves qualification
-incomplete. Dockerfile base tags and apt repositories remain mutable, so this
-is source traceability without a bit-identical rebuild claim. The temporary
-CI image is never pushed and is not a release. Before publishing a release,
-update the workspace/package versions consistently to `2026.6.0-mfjg.N`, run the upstream required Rust
-checks and the synthetic gate on the exact revision, and review the final diff.
-Publish to `ghcr.io/mfjg-labs/tensorzero-gateway`; deployment must use its
-registry digest. Never overwrite or publish under upstream TensorZero tags.
-Pin and retain the build base-image identities in release provenance as well.
+incomplete. The release Dockerfile pins both `FROM` images by digest, but apt
+repositories remain mutable, so this is source traceability without a
+bit-identical rebuild claim. The temporary CI image is never pushed and is not
+a release. Before publishing a release, update the workspace/package versions
+consistently to `2026.6.0-mfjg.N`, run the upstream required Rust checks and
+the synthetic gate on the exact revision, and review the final diff. Publish
+to `ghcr.io/mfjg-labs/tensorzero-gateway`; deployment must use its registry
+digest. Never overwrite or publish under upstream TensorZero tags. Retain the
+digest-pinned base-image identities in release provenance.
 
 Keep existing ClickHouse `ModelInference` history intact. A gateway rebuild
 does not authorize a schema migration, table rewrite, credential change or

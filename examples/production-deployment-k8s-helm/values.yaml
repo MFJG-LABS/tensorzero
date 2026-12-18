@@ -24,7 +24,7 @@ gateway:
   serviceAccountName: "" # @schema description: The service account name for the gateway deployment.
 
   image:
-    repository: tensorzero/gateway
+    repository: ghcr.io/mfjg-labs/tensorzero-gateway
     tag: "" # @schema description: The tag of the gateway image. If empty, uses Chart.appVersion
     pullPolicy: IfNotPresent
 
@@ -89,7 +89,7 @@ ui:
 
   image:
     repository: tensorzero/ui
-    tag: "" # If empty, uses Chart.appVersion
+    tag: "2026.6.0" # Fork publishes the gateway only; UI remains on the available upstream 2026.6.0 image
     pullPolicy: IfNotPresent
     pullSecret: "" # Optional pull secret for private registries
 

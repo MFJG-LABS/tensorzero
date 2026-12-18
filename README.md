@@ -2,6 +2,8 @@
 
 # TensorZero
 
+> **MFJG-LABS fork:** This repository preserves upstream `main` as the comparison baseline; MFJG development is on `mfjg/*` branches. Upstream TensorZero is archived at `2026.6.0`, so this fork owns its own security patches and releases. See [`ci/mfjg/README.md`](https://github.com/MFJG-LABS/tensorzero/blob/mfjg/main/ci/mfjg/README.md) (on `mfjg/main`) for the qualification and release boundary. Qualified gateway images publish only to `ghcr.io/mfjg-labs/tensorzero-gateway` through the owner-gated `publish-mfjg-gateway.yml` workflow; never publish under upstream TensorZero tags.
+
 <p><picture><img src="https://www.tensorzero.com/github-trending-badge.svg" alt="GitHub Trending - #1 Repository Of The Day"></picture></p>
 
 **TensorZero is an open-source LLMOps platform that unifies:**

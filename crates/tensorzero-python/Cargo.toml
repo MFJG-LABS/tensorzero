@@ -3,8 +3,8 @@
 # It's named 'tensorzero-python' to avoid confusion with the Rust client
 # (which has a crate name of 'tensorzero')
 name = "tensorzero-python"
-version.workspace = true
-rust-version.workspace = true
+version = "2026.6.0+mfjg.1"
+rust-version = "2026.6.0+mfjg.1"
 edition.workspace = true
 license.workspace = true
 

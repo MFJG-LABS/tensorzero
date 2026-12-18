@@ -518,6 +518,8 @@ pub async fn update_datapoints_metadata(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use googletest::prelude::*;
+
     use crate::config::{Config, ObjectStoreInfo, SchemaData};
     use crate::db::clickhouse::clickhouse_client::{ClickHouseClientType, MockClickHouseClient};
     use crate::db::stored_datapoint::StoredChatInferenceDatapoint;
@@ -541,12 +543,15 @@ mod tests {
     use std::collections::{HashMap, HashSet};
     use std::sync::Arc;
 
-    #[test]
+    #[gtest]
     fn test_update_datapoints_batch_size_limit() {
-        assert!(validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST).is_ok());
+        assert_that!(
+            validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST).is_ok(),
+            eq(true)
+        );
         let err = validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST + 1)
             .unwrap_err();
-        assert!(err.to_string().contains("At most"));
+        expect_that!(err.to_string().contains("At most"), eq(true));
     }
 
     mod file_conversion_tests {
@@ -2088,6 +2093,7 @@ mod tests {
         use crate::db::datasets::MockDatasetQueries;
         use crate::endpoints::datasets::v1::types::UpdateDatapointMetadataRequest;
 
+        #[gtest]
         #[tokio::test]
         async fn test_update_metadata_rejects_oversized_batch() {
             let datapoints = (0..=MAX_DATAPOINTS_PER_REQUEST)
@@ -2101,8 +2107,9 @@ mod tests {
             let request = UpdateDatapointsMetadataRequest { datapoints };
             let mock_db = MockDatasetQueries::new();
             let result = update_datapoints_metadata(&mock_db, "test_dataset", request).await;
+            expect_that!(result.is_err(), eq(true));
             let err = result.unwrap_err();
-            assert!(err.to_string().contains("At most"));
+            expect_that!(err.to_string().contains("At most"), eq(true));
         }
 
         #[tokio::test]

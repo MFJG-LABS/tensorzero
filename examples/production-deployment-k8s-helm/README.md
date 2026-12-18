@@ -67,8 +67,8 @@ The following table lists the configurable parameters of the chart and their def
 | ---------------------------- | -------------------------------- | ---------------------------------------------------------------------- |
 | `gateway.replicaCount`       | Number of gateway replicas       | `1`                                                                    |
 | `gateway.serviceAccountName` | Service account for gateway pods | `""`                                                                   |
-| `gateway.image.repository`   | Gateway image repository         | `tensorzero/gateway`                                                   |
-| `gateway.image.tag`          | Gateway image tag                | `latest`                                                               |
+| `gateway.image.repository`   | Gateway image repository         | `ghcr.io/mfjg-labs/tensorzero-gateway`                                 |
+| `gateway.image.tag`          | Gateway image tag                | `""` (uses `Chart.AppVersion`)                                         |
 | `gateway.image.pullPolicy`   | Gateway image pull policy        | `IfNotPresent`                                                         |
 | `gateway.service.type`       | Gateway service type             | `ClusterIP`                                                            |
 | `gateway.service.port`       | Gateway service port             | `3000`                                                                 |
@@ -87,7 +87,7 @@ The following table lists the configurable parameters of the chart and their def
 | `ui.replicaCount`       | Number of UI replicas       | `1`                                                                    |
 | `ui.serviceAccountName` | Service account for UI pods | `""`                                                                   |
 | `ui.image.repository`   | UI image repository         | `tensorzero/ui`                                                        |
-| `ui.image.tag`          | UI image tag                | `latest`                                                               |
+| `ui.image.tag`          | UI image tag                | `2026.6.0`                                                             |
 | `ui.image.pullPolicy`   | UI image pull policy        | `IfNotPresent`                                                         |
 | `ui.service.type`       | UI service type             | `ClusterIP`                                                            |
 | `ui.service.port`       | UI service port             | `4000`                                                                 |

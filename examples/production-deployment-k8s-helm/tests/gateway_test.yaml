@@ -71,4 +71,4 @@ tests:
     asserts:
       - matchRegex:
           path: spec.template.spec.containers[0].image
-          pattern: "tensorzero/gateway:.+"
+          pattern: "ghcr.io/mfjg-labs/tensorzero-gateway:.+"

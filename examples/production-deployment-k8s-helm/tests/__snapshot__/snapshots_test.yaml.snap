@@ -121,7 +121,7 @@ should match snapshot with all features enabled:
                     secretKeyRef:
                       key: OPENAI_API_KEY
                       name: tensorzero-secret
-              image: tensorzero/gateway:2026.6.0-mfjg.1
+              image: ghcr.io/mfjg-labs/tensorzero-gateway:2026.6.0-mfjg.1
               imagePullPolicy: IfNotPresent
               name: tensorzero
               ports:
@@ -252,7 +252,7 @@ should match snapshot with all features enabled:
                     secretKeyRef:
                       key: TENSORZERO_GATEWAY_URL
                       name: tensorzero-secret
-              image: tensorzero/ui:2026.6.0-mfjg.1
+              image: tensorzero/ui:2026.6.0
               imagePullPolicy: IfNotPresent
               name: ui
               ports:
@@ -396,7 +396,7 @@ should match snapshot with default values:
                     secretKeyRef:
                       key: OPENAI_API_KEY
                       name: tensorzero-secret
-              image: tensorzero/gateway:2026.6.0-mfjg.1
+              image: ghcr.io/mfjg-labs/tensorzero-gateway:2026.6.0-mfjg.1
               imagePullPolicy: IfNotPresent
               name: tensorzero
               ports:
@@ -501,7 +501,7 @@ should match snapshot with default values:
                     secretKeyRef:
                       key: TENSORZERO_GATEWAY_URL
                       name: tensorzero-secret
-              image: tensorzero/ui:2026.6.0-mfjg.1
+              image: tensorzero/ui:2026.6.0
               imagePullPolicy: IfNotPresent
               name: ui
               ports:
@@ -620,7 +620,7 @@ should match snapshot with minimal config (no UI, no ingress, no persistence):
                     secretKeyRef:
                       key: OPENAI_API_KEY
                       name: tensorzero-secret
-              image: tensorzero/gateway:2026.6.0-mfjg.1
+              image: ghcr.io/mfjg-labs/tensorzero-gateway:2026.6.0-mfjg.1
               imagePullPolicy: IfNotPresent
               name: tensorzero
               ports:

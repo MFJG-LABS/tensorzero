@@ -1713,7 +1713,7 @@ jobs:
     permissions:
       actions: read # Required to read workflow run, cache, or artifact metadata.
       contents: read # Required for checkout or repository metadata reads.
-    if: always() && github.repository == 'tensorzero/tensorzero'
+    if: always()
     needs:
       [
         detect-changes,

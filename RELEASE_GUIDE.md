@@ -1,5 +1,8 @@
 # Release Guide
 
+> [!IMPORTANT]
+> This is the upstream TensorZero release guide, retained for reference. The MFJG-LABS fork uses its own qualification and release process in [`ci/mfjg/README.md`](ci/mfjg/README.md) and publishes only to `ghcr.io/mfjg-labs/tensorzero-gateway`. Do not follow the upstream publishing steps or publish under upstream TensorZero tags from this fork.
+
 This guide documents the steps to release a new version of TensorZero.
 
 You can inspect the Git SHA used to build a particular image tag with:

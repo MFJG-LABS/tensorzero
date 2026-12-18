@@ -4,7 +4,7 @@
 # (which has a crate name of 'tensorzero')
 name = "tensorzero-python"
 version = "2026.6.0+mfjg.1"
-rust-version = "2026.6.0+mfjg.1"
+rust-version.workspace = true
 edition.workspace = true
 license.workspace = true
 

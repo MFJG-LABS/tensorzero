@@ -26,12 +26,22 @@
     "eslint": "^9.39.4",
     "oxfmt": "^0.35.0",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.57.1",
-    "vitest": "^4.1.0"
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^4.1.12"
   },
   "pnpm": {
     "overrides": {
-      "vite": "^7.3.2"
+      "@humanfs/node": "0.16.8",
+      "@typescript-eslint/typescript-estree>minimatch": "11.0.8",
+      "@typescript-eslint/typescript-estree>semver": "7.8.6",
+      "@vitest/mocker": "4.1.12",
+      "brace-expansion": "5.0.12",
+      "cross-spawn": "7.1.1",
+      "js-yaml": "4.3.2",
+      "minimatch@3>brace-expansion": "1.1.21",
+      "tinypool": "2.1.2",
+      "vite": "7.3.8",
+      "vite>esbuild": "0.28.2"
     }
   }
 }

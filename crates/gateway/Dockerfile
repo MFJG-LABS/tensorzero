@@ -4,7 +4,7 @@ ARG PROFILE="performance"
 
 # ========== builder ==========
 
-FROM lukemathwalker/cargo-chef:latest-rust-1.94-trixie AS chef
+FROM lukemathwalker/cargo-chef:latest-rust-1.94-trixie@sha256:d5a1cca12f21de999e5b221b5c6ff5635080f4b8d5e58053241ff169e0fc60f6 AS chef
 
 WORKDIR /src
 
@@ -29,7 +29,7 @@ RUN if [ "${PROFILE}" = "dev" ]; then cp -r /tensorzero/crates/target/debug /rel
 
 # ========== base ==========
 
-FROM debian:trixie-slim AS base
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS base
 
 RUN apt-get update && apt-get install -y ca-certificates openssl wget && rm -rf /var/lib/apt/lists/*
 

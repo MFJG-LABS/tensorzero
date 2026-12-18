@@ -14,6 +14,10 @@ use crate::inference::types::{
 use crate::jsonschema_util::JSONSchema;
 use crate::tool::ToolCallConfigDatabaseInsert;
 
+/// Maximum raw JSON output length that is parsed into `JsonInferenceOutput.parsed`.
+/// Larger outputs remain stored verbatim in `raw` with `parsed = None`.
+const MAX_JSON_OUTPUT_PARSE_BYTES: usize = 1_048_576;
+
 impl CreateChatDatapointRequest {
     /// Validates and converts this request into a StoredChatInferenceDatapoint struct.
     pub async fn into_database_insert(
@@ -179,6 +183,10 @@ impl JsonDatapointOutputUpdate {
             return output;
         };
 
+        if raw.len() > MAX_JSON_OUTPUT_PARSE_BYTES {
+            return output;
+        }
+
         let parse_result = serde_json::from_str(raw.as_str());
 
         let Ok(parsed_unvalidated_value) = parse_result else {
@@ -196,6 +204,7 @@ impl JsonDatapointOutputUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use googletest::prelude::*;
 
     use crate::config::{Config, ConfigFileGlob};
     use crate::http::TensorzeroHttpClient;
@@ -690,5 +699,32 @@ mod tests {
             output.parsed, None,
             "Parsed field should be None because it is invalid JSON"
         );
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_json_datapoint_output_update_skips_oversized_parse() {
+        let oversized = format!("\"{}\"", "a".repeat(MAX_JSON_OUTPUT_PARSE_BYTES));
+        let update = JsonDatapointOutputUpdate {
+            raw: Some(oversized.clone()),
+        };
+        let schema = JSONSchema::compile_background(json!({"type": "string"}));
+        let output = update.into_json_inference_output(&schema).await;
+        expect_that!(output.raw, eq(&Some(oversized)));
+        expect_that!(output.parsed, eq(&None::<serde_json::Value>));
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_json_datapoint_output_update_parses_at_parse_limit() {
+        let at_limit = format!("\"{}\"", "a".repeat(MAX_JSON_OUTPUT_PARSE_BYTES - 2));
+        expect_that!(at_limit.len(), eq(MAX_JSON_OUTPUT_PARSE_BYTES));
+        let update = JsonDatapointOutputUpdate {
+            raw: Some(at_limit.clone()),
+        };
+        let schema = JSONSchema::compile_background(json!({"type": "string"}));
+        let output = update.into_json_inference_output(&schema).await;
+        expect_that!(output.raw, eq(&Some(at_limit)));
+        expect_that!(output.parsed.is_some(), eq(true));
     }
 }

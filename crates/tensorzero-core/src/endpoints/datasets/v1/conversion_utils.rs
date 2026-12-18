@@ -710,8 +710,8 @@ mod tests {
         };
         let schema = JSONSchema::compile_background(json!({"type": "string"}));
         let output = update.into_json_inference_output(&schema).await;
-        expect_that!(output.raw, eq(Some(oversized)));
-        expect_that!(output.parsed, eq(None::<serde_json::Value>));
+        expect_that!(output.raw, eq(&Some(oversized)));
+        expect_that!(output.parsed, eq(&None::<serde_json::Value>));
     }
 
     #[gtest]
@@ -724,7 +724,7 @@ mod tests {
         };
         let schema = JSONSchema::compile_background(json!({"type": "string"}));
         let output = update.into_json_inference_output(&schema).await;
-        expect_that!(output.raw, eq(Some(at_limit)));
+        expect_that!(output.raw, eq(&Some(at_limit)));
         expect_that!(output.parsed.is_some(), eq(true));
     }
 }

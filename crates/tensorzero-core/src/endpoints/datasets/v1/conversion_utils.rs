@@ -204,6 +204,7 @@ impl JsonDatapointOutputUpdate {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use googletest::prelude::*;
 
     use crate::config::{Config, ConfigFileGlob};
     use crate::http::TensorzeroHttpClient;
@@ -700,6 +701,7 @@ mod tests {
         );
     }
 
+    #[gtest]
     #[tokio::test]
     async fn test_json_datapoint_output_update_skips_oversized_parse() {
         let oversized = format!("\"{}\"", "a".repeat(MAX_JSON_OUTPUT_PARSE_BYTES));
@@ -708,20 +710,21 @@ mod tests {
         };
         let schema = JSONSchema::compile_background(json!({"type": "string"}));
         let output = update.into_json_inference_output(&schema).await;
-        assert_eq!(output.raw, Some(oversized));
-        assert_eq!(output.parsed, None);
+        expect_that!(output.raw, eq(&Some(oversized)));
+        expect_that!(output.parsed, eq(&None::<serde_json::Value>));
     }
 
+    #[gtest]
     #[tokio::test]
     async fn test_json_datapoint_output_update_parses_at_parse_limit() {
         let at_limit = format!("\"{}\"", "a".repeat(MAX_JSON_OUTPUT_PARSE_BYTES - 2));
-        assert_eq!(at_limit.len(), MAX_JSON_OUTPUT_PARSE_BYTES);
+        expect_that!(at_limit.len(), eq(MAX_JSON_OUTPUT_PARSE_BYTES));
         let update = JsonDatapointOutputUpdate {
             raw: Some(at_limit.clone()),
         };
         let schema = JSONSchema::compile_background(json!({"type": "string"}));
         let output = update.into_json_inference_output(&schema).await;
-        assert_eq!(output.raw, Some(at_limit));
-        assert!(output.parsed.is_some());
+        expect_that!(output.raw, eq(&Some(at_limit)));
+        expect_that!(output.parsed.is_some(), eq(true));
     }
 }

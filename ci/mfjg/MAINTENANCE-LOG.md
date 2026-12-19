@@ -1,0 +1,59 @@
+# MFJG maintenance log
+
+Append-only record of fork maintenance and release-qualification activity.
+Registry digests and commit SHAs are portable identities; evidence receipts
+and archive hashes live outside the repository per `GOVERNANCE.md`.
+
+## 2026-12-17
+
+- Merged #18 (`ci/mfjg/local-e2e/`): isolated local E2E configuration,
+  launcher entry point, and the E2E access runbook for fixture recovery and
+  live-provider prerequisites.
+- Verified the pinned fresh-install snapshot (`0b12d6757`, then the
+  `main` tip) is fetchable from the public fork and archives bit-identically
+  via `git get-tar-commit-id`.
+
+## 2026-12-18
+
+- Merged #58/#59 (tooling hardening, workflow triggers, docs),
+  #60/#61 (`aws-smithy-json` 0.62.7 patch), #62 (required general-checks
+  gate on the default branch), #63 (targeted npm security updates),
+  #64 (release version set to `2026.6.0-mfjg.1`), and #65 (zod 4 migration).
+
+## 2026-12-19
+
+- Release `2026.6.0-mfjg.1` qualified and published.
+  - Source: `2d02382e` on `refs/heads/mfjg/main` (fmt reflow merged as #67).
+  - Version consistency verified across workspace, UI package, and Helm chart.
+  - Upstream checks on the exact source: `cargo fmt --check` pass,
+    `cargo clippy --all-targets --all-features -- -D warnings` pass,
+    `cargo test-unit-fast` 3119 passed / 1 failed / 596 skipped,
+    `ci/mfjg` unittest gate 12 passed. The single failure
+    (`tensorzero-http tests::test_concurrent_requests_helper`) is a
+    pre-existing, machine-specific loopback burst issue observed on older
+    revisions as well; it is not a release regression.
+  - Synthetic parity gate (`ci/mfjg/qualify-gateway.sh`, unmodified) run
+    against both the preserved upstream `2026.6.0` baseline image and the
+    rebuilt locked `performance`-profile candidate: 18/18 checks passed on
+    both with identical check sequences (8 functions x chat/stream fallbacks
+    plus usage, tool call, JSON, and terminal exhaustion).
+  - Publish run: `publish-mfjg-gateway.yml` dispatched from `mfjg/main`,
+    approved in the protected `mfjg-gateway-release` environment.
+    Published `ghcr.io/mfjg-labs/tensorzero-gateway:2026.6.0-mfjg.1`
+    at digest `sha256:6456fe2b678c3dc1b980421bc993715d024f6beda2f585e63da0f8d0f6a0579b`
+    (provenance mode=max, SBOM, revision label = source SHA).
+- Merged #66 (mlflow 3.18.0 bump) into the upstream-tracking `main` branch.
+- Repository hygiene: removed merged/superseded branches and stale
+  temporary worktrees after verifying each branch's changes were absorbed;
+  the base-pins backup branch is retained.
+
+## Known open items
+
+- Full E2E/UI suites remain blocked by upstream fixture bucket access
+  (HTTP 401 on the public R2 fixtures); seeded-database test results await
+  restored access or an authorized snapshot.
+- The private exact-source qualification carrier cannot run until a clean
+  one-job Linux ARM64 worker is admitted per `docs/tensorzero-qualification.md`
+  in the private runners repository.
+- Live-provider testing requires an authorized environment with test-only
+  credentials; no real-provider coverage is claimed by this log.

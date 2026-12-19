@@ -549,8 +549,8 @@ mod tests {
             validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST).is_ok(),
             eq(true)
         );
-        let err = validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST + 1)
-            .unwrap_err();
+        let err =
+            validate_update_datapoints_batch_size(MAX_DATAPOINTS_PER_REQUEST + 1).unwrap_err();
         expect_that!(err.to_string().contains("At most"), eq(true));
     }
 

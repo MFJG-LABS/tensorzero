@@ -26,7 +26,7 @@ pub enum Detail {
 
 /// A file already encoded as base64
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, JsonSchema)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[ts(export)]
 #[export_schema]
 pub struct Base64File {
@@ -200,7 +200,7 @@ impl Base64File {
 /// Like `Base64File`, but without the data field.
 #[derive(ts_rs::TS, Clone, Debug, Serialize, PartialEq)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 pub struct Base64FileMetadata {
     #[serde(alias = "url")] // DEPRECATED
     #[ts(optional)]

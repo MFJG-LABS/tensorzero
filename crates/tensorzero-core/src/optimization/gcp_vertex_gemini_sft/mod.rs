@@ -25,7 +25,10 @@ pub struct GCPVertexGeminiSFTConfig {
 /// come from `provider_types.gcp_vertex_gemini.sft` in the gateway config.
 #[derive(ts_rs::TS, Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export, optional_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "GCPVertexGeminiSFTConfig"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "GCPVertexGeminiSFTConfig")
+)]
 pub struct UninitializedGCPVertexGeminiSFTConfig {
     pub model: String,
     pub learning_rate_multiplier: Option<f64>,
@@ -115,7 +118,7 @@ impl UninitializedGCPVertexGeminiSFTConfig {
     #[pyo3(signature = (*, model, learning_rate_multiplier=None, adapter_size=None, n_epochs=None, export_last_checkpoint_only=None, seed=None, tuned_model_display_name=None))]
     #[expect(clippy::too_many_arguments)]
     fn __init__(
-        this: Py<Self>,
+        this: &Bound<'_, Self>,
         model: String,
         learning_rate_multiplier: Option<f64>,
         adapter_size: Option<usize>,
@@ -123,8 +126,7 @@ impl UninitializedGCPVertexGeminiSFTConfig {
         export_last_checkpoint_only: Option<bool>,
         seed: Option<u64>,
         tuned_model_display_name: Option<String>,
-    ) -> Py<Self> {
-        this
+    ) {
     }
 }
 
@@ -146,7 +148,7 @@ impl UninitializedGCPVertexGeminiSFTConfig {
 /// All configuration needed for polling comes from provider_types at poll time.
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct GCPVertexGeminiSFTJobHandle {
     pub job_url: Url,
     /// The API resource name (e.g., projects/{project}/locations/{region}/tuningJobs/{job_id})

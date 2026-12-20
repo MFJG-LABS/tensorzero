@@ -40,7 +40,10 @@ pub struct FireworksSFTConfig {
 /// `provider_types.fireworks.sft` in the gateway config.
 #[derive(ts_rs::TS, Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export, optional_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "FireworksSFTConfig"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "FireworksSFTConfig")
+)]
 pub struct UninitializedFireworksSFTConfig {
     pub model: String,
     pub early_stop: Option<bool>,
@@ -187,7 +190,7 @@ impl UninitializedFireworksSFTConfig {
     #[expect(unused_variables, clippy::too_many_arguments)]
     #[pyo3(signature = (*, model, early_stop=None, epochs=None, learning_rate=None, max_context_length=None, lora_rank=None, batch_size=None, display_name=None, output_model=None, warm_start_from=None, is_turbo=None, eval_auto_carveout=None, nodes=None, mtp_enabled=None, mtp_num_draft_tokens=None, mtp_freeze_base_model=None, deploy_after_training=None))]
     fn __init__(
-        this: Py<Self>,
+        this: &Bound<'_, Self>,
         model: String,
         early_stop: Option<bool>,
         epochs: Option<usize>,
@@ -205,8 +208,7 @@ impl UninitializedFireworksSFTConfig {
         mtp_num_draft_tokens: Option<usize>,
         mtp_freeze_base_model: Option<bool>,
         deploy_after_training: Option<bool>,
-    ) -> Py<Self> {
-        this
+    ) {
     }
 }
 
@@ -240,7 +242,7 @@ impl UninitializedFireworksSFTConfig {
 /// All configuration needed for polling comes from provider_types at poll time.
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct FireworksSFTJobHandle {
     pub job_url: Url,
     pub job_path: String,

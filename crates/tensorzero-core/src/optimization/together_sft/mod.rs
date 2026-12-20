@@ -38,7 +38,7 @@ fn default_weight_decay() -> f64 {
 
 #[derive(ts_rs::TS, Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[serde(rename_all = "lowercase")]
 pub enum TogetherBatchSizeDescription {
     Max,
@@ -46,7 +46,7 @@ pub enum TogetherBatchSizeDescription {
 
 #[derive(ts_rs::TS, Debug, Clone, Serialize, Deserialize, PartialEq, Eq, JsonSchema)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[serde(untagged)]
 pub enum TogetherBatchSize {
     Number(u32),
@@ -95,7 +95,7 @@ pub struct TogetherSFTConfig {
 /// All configuration needed for polling comes from provider_types at poll time.
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct TogetherSFTJobHandle {
     pub job_id: String,
     /// A url to a human-readable page for the job.
@@ -114,7 +114,10 @@ impl std::fmt::Display for TogetherSFTJobHandle {
 /// `provider_types.together` in the gateway config.
 #[derive(ts_rs::TS, Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export, optional_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "TogetherSFTConfig"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "TogetherSFTConfig")
+)]
 pub struct UninitializedTogetherSFTConfig {
     pub model: String,
     // Hyperparameters
@@ -441,7 +444,7 @@ impl UninitializedTogetherSFTConfig {
     #[expect(unused_variables, clippy::too_many_arguments)]
     #[pyo3(signature = (*, model, n_epochs=None, n_checkpoints=None, n_evals=None, batch_size=None, learning_rate=None, warmup_ratio=None, max_grad_norm=None, weight_decay=None, suffix=None, lr_scheduler=None, wandb_name=None, training_method=None, training_type=None, from_checkpoint=None, from_hf_model=None, hf_model_revision=None, hf_output_repo_name=None))]
     fn __init__(
-        this: Py<Self>,
+        this: &Bound<'_, Self>,
         model: String,
         n_epochs: Option<u32>,
         n_checkpoints: Option<u32>,
@@ -460,8 +463,7 @@ impl UninitializedTogetherSFTConfig {
         from_hf_model: Option<String>,
         hf_model_revision: Option<String>,
         hf_output_repo_name: Option<String>,
-    ) -> Py<Self> {
-        this
+    ) {
     }
 }
 
@@ -499,7 +501,7 @@ impl UninitializedTogetherSFTConfig {
 // Nested configuration structs that match Together's API format
 #[derive(ts_rs::TS, Clone, Debug, JsonSchema, PartialEq, Serialize, TensorZeroDeserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[serde(tag = "lr_scheduler_type")]
 #[serde(rename_all = "snake_case")]
 pub enum TogetherLRScheduler {
@@ -523,7 +525,7 @@ impl Default for TogetherLRScheduler {
 
 #[derive(ts_rs::TS, Clone, Debug, JsonSchema, PartialEq, Serialize, TensorZeroDeserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[serde(tag = "type")]
 pub enum TogetherTrainingType {
     Full {},
@@ -552,7 +554,7 @@ impl Default for TogetherTrainingType {
 
 #[derive(ts_rs::TS, Clone, Debug, JsonSchema, PartialEq, Serialize, TensorZeroDeserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[serde(tag = "method")]
 #[serde(rename_all = "snake_case")]
 pub enum TogetherTrainingMethod {

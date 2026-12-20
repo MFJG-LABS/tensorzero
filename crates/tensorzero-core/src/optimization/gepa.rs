@@ -112,7 +112,7 @@ pub struct GEPAConfig {
 /// Uninitialized GEPA configuration (deserializable from TOML)
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export, optional_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "GEPAConfig"))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str, name = "GEPAConfig"))]
 pub struct UninitializedGEPAConfig {
     pub function_name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -219,8 +219,9 @@ impl From<UninitializedGEPAConfig> for StoredGEPAConfig {
 impl UninitializedGEPAConfig {
     #[new]
     #[pyo3(signature = (
+        *,
         function_name,
-        evaluation_name,
+        evaluation_name=None,
         analysis_model,
         mutation_model,
         evaluator_names=None,
@@ -296,7 +297,7 @@ impl UninitializedGEPAConfig {
     #[expect(unused_variables, clippy::too_many_arguments)]
     #[pyo3(signature = (*, function_name, evaluation_name=None, analysis_model, mutation_model, evaluator_names=None, initial_variants=None, variant_prefix=None, batch_size=None, max_iterations=None, max_concurrency=None, seed=None, timeout=None, include_inference_for_mutation=None, retries=None, max_tokens=None))]
     fn __init__(
-        this: Py<Self>,
+        this: &Bound<'_, Self>,
         function_name: String,
         evaluation_name: Option<String>,
         analysis_model: String,
@@ -312,8 +313,7 @@ impl UninitializedGEPAConfig {
         include_inference_for_mutation: Option<bool>,
         retries: Option<RetryConfig>,
         max_tokens: Option<u32>,
-    ) -> Py<Self> {
-        this
+    ) {
     }
 
     fn __repr__(&self) -> String {
@@ -391,7 +391,7 @@ impl GEPAConfig {
 /// results or failure status.
 #[derive(ts_rs::TS, Clone, Debug, Serialize, Deserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct GEPAJobHandle {
     /// Result of the GEPA optimization - either a map of variant names to their
     /// configurations (the Pareto frontier) or an error message
@@ -575,7 +575,7 @@ pub struct GepaProgress {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[cfg_attr(feature = "pyo3", pyclass(get_all))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, get_all))]
 #[derive(ts_rs::TS)]
 #[ts(export)]
 pub struct GepaEvaluatorStats {

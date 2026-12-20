@@ -53,7 +53,7 @@ pub enum System {
 /// inference that is called for.
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(get_all, str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, get_all, str))]
 #[serde(deny_unknown_fields)]
 #[export_schema]
 pub struct Text {
@@ -78,7 +78,7 @@ impl Text {
 /// without any template processing or validation
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(get_all, str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, get_all, str))]
 #[serde(deny_unknown_fields)]
 #[export_schema]
 pub struct RawText {
@@ -103,7 +103,7 @@ impl RawText {
 /// We pass this along as-is without any validation or transformation.
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, JsonSchema)]
 #[ts(export, optional_fields)]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[export_schema]
 pub struct Unknown {
     /// The underlying content block to be passed to the model provider.
@@ -224,7 +224,7 @@ impl Unknown {
 
 #[derive(ts_rs::TS, Clone, Debug, JsonSchema, PartialEq, Serialize, TensorZeroDeserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(get_all))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, get_all))]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
 #[export_schema]
@@ -238,7 +238,7 @@ pub enum ThoughtSummaryBlock {
 #[ts(export, optional_fields)]
 // Note: We don't use `get_all` because `extra_data` is `Value` which doesn't implement `IntoPyObject`.
 // The fields are exposed via a manual `#[pymethods]` impl below.
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[export_schema]
 pub struct Thought {
     pub text: Option<String>,

@@ -765,7 +765,7 @@ fn parse_adaptive_stopping(
     let Ok(Some(precision_bound)) = adaptive_stopping_dict.get_item("precision") else {
         return Ok(HashMap::new());
     };
-    let precision_dict_bound = precision_bound.downcast::<PyDict>().map_err(|_| {
+    let precision_dict_bound = precision_bound.cast::<PyDict>().map_err(|_| {
         PyErr::new::<pyo3::exceptions::PyTypeError, _>(
             "`adaptive_stopping[\"precision\"]` must be a dictionary",
         )

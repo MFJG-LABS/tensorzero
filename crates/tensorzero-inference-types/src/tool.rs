@@ -34,7 +34,7 @@ use crate::{OpenAICustomTool, ProviderTool};
 #[serde(tag = "type", rename_all = "snake_case")]
 #[ts(export)]
 #[strum(serialize_all = "snake_case")]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub enum Tool {
     #[schemars(title = "FunctionTool")]
     Function(FunctionTool), // Custom deserializer below accepts no type or type="client_side_function" (legacy)
@@ -186,7 +186,7 @@ impl Tool {
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export)]
 #[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct FunctionTool {
     pub description: String,
     pub parameters: Value,
@@ -303,7 +303,7 @@ impl FunctionTool {
 #[derive(ts_rs::TS, Clone, Debug, Default, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[ts(optional_fields, export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[export_schema]
 pub struct DynamicToolParams {
     /// A subset of static tools configured for the function that the inference is allowed to use. Optional.

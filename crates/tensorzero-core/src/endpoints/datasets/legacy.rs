@@ -55,7 +55,10 @@ impl DatapointKind {
 #[derive(ts_rs::TS, Clone, Debug, JsonSchema, Serialize, TensorZeroDeserialize)]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "LegacyDatapoint"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "LegacyDatapoint")
+)]
 #[ts(export)]
 #[export_schema]
 pub enum Datapoint {
@@ -394,7 +397,7 @@ impl Datapoint {
 /// Wire variant of ChatInferenceDatapoint for API responses with Python/TypeScript bindings
 /// This one should be used in all public interfaces.
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[ts(export, optional_fields)]
 #[export_schema]
 pub struct ChatInferenceDatapoint {
@@ -445,7 +448,7 @@ impl std::fmt::Display for ChatInferenceDatapoint {
 }
 
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[export_schema]
 #[ts(export, optional_fields)]
 pub struct JsonInferenceDatapoint {

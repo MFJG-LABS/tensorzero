@@ -36,7 +36,7 @@ use pyo3::prelude::*;
 /// `StoredInputMessage` has a custom deserializer that addresses legacy data formats in the database.
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, Serialize, PartialEq, Default, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[ts(export)]
 #[export_schema]
 pub struct StoredInput {
@@ -98,7 +98,7 @@ impl StoredInput {
 }
 
 #[derive(ts_rs::TS, Clone, Debug, Serialize, PartialEq, JsonSchema)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[ts(export)]
 #[export_schema]
 /// `StoredInputMessage` has a custom deserializer that addresses legacy data formats in the database (see below).
@@ -335,7 +335,7 @@ impl StoredInputMessageContent {
 /// See the deserializer implementation below for details on the legacy formats it supports.
 #[derive(ts_rs::TS, Clone, Debug, Serialize, PartialEq)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[repr(transparent)]
 #[serde(transparent)]
 pub struct StoredFile(pub ObjectStoragePointer);

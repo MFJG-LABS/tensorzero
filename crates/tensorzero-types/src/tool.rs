@@ -31,7 +31,7 @@ where
 
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(get_all, str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, get_all, str))]
 #[export_schema]
 pub struct ToolCall {
     pub id: String,
@@ -62,7 +62,7 @@ impl ToolCall {
 /// We support looping this back through the TensorZero inference API via the ToolCallWrapper
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[export_schema]
 pub struct InferenceResponseToolCall {
     /// A Tool Call ID to match up with tool call responses. See #4058.
@@ -155,7 +155,7 @@ impl From<ToolCallWrapper> for ToolCall {
 }
 
 /// A ToolResult is the outcome of a ToolCall, which we may want to present back to the model
-#[cfg_attr(feature = "pyo3", pyclass(get_all, str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, get_all, str))]
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[ts(export)]
 #[serde(deny_unknown_fields)]

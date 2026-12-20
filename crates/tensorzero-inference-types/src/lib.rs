@@ -845,7 +845,7 @@ impl ProviderToolScope {
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[ts(export)]
 #[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct ProviderTool {
     #[serde(default)]
     pub scope: ProviderToolScope,
@@ -862,7 +862,7 @@ impl std::fmt::Display for ProviderTool {
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export)]
 #[serde(deny_unknown_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct OpenAICustomTool {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]

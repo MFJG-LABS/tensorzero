@@ -47,6 +47,38 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   temporary worktrees after verifying each branch's changes were absorbed;
   the base-pins backup branch is retained.
 
+## 2026-12-20
+
+- Release provenance made explicit: annotated tag `2026.6.0-mfjg.1` points at
+  the published source `2d02382e6879d1816447da32aa2eb43a1fd81352` on
+  `mfjg/main`. `mfjg/release-2026.6.0-mfjg.1` is a protected historical
+  candidate snapshot at `debed6f3c` (preserved by the archive tag
+  `archive/2026-12-20/mfjg/release-2026.6.0-mfjg.1`); it is not the release
+  source and must not be deployed.
+- Vendored the archived `tensorzero/durable` crate at commit
+  `b5f2664bc12e154a3ed00281c1a14a8c7406eae1` under `crates/vendor/durable/`
+  (included in the existing `COPY crates/` container build stages) and switched
+  `crates/Cargo.toml` to the path dependency `vendor/durable`, excluded from
+  workspace membership to keep the lockfile closure unchanged.
+  `ci/check-durable-deps.sh` verifies the vendored copy and rejects git
+  references to the archived repository.
+- Replaced the archived-repository git dependency in
+  `examples/autopilot/benchmarks/config-applier-cli/Cargo.toml` with the
+  in-repo `crates/config-applier` path dependency; regenerated both example
+  Cargo.locks (`cursor/feedback` and the benchmark CLI) and updated the
+  benchmark Docker build context to the repository root so `crates/` is
+  available. Also removed the two disabled autopilot workflows that referenced
+  the absent `tensorzero/autopilot` repository. `ci/check-durable-deps.sh` now
+  scans every Cargo.toml/Cargo.lock for archived `tensorzero` org references.
+- Confirmed the 2026-12-19 publish run `50504608486` succeeded for source
+  `2d02382e6879d1816447da32aa2eb43a1fd81352`, and created the annotated tag
+  `2026.6.0-mfjg.1` plus the GitHub release entry. The protected release
+  branch could not be deleted (repository rule `29868657`), so its archive tag
+  and warning are recorded above. GHCR package metadata read is blocked for
+  the current operator token without `read:packages`; an anonymous registry
+  request was refused (401), so the package visibility/pull policy still needs
+  authenticated verification.
+
 ## Known open items
 
 - Full E2E/UI suites remain blocked by upstream fixture bucket access
@@ -57,3 +89,9 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   in the private runners repository.
 - Live-provider testing requires an authorized environment with test-only
   credentials; no real-provider coverage is claimed by this log.
+- `tensorzero-http tests::test_concurrent_requests_helper` is a pre-existing
+  machine-specific loopback burst failure (observed on older revisions as
+  well); track/quarantine it so it cannot mask a later regression.
+- TensorZero release adoption blockers remain outside this log: authenticated
+  GHCR pull/visibility verification, live-provider testing, ClickHouse
+  backup/rollback note, and the off-host image archive plus SHA-256 receipt.

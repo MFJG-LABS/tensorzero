@@ -221,7 +221,7 @@ impl UninitializedGEPAConfig {
     #[pyo3(signature = (
         *,
         function_name,
-        evaluation_name,
+        evaluation_name=None,
         analysis_model,
         mutation_model,
         evaluator_names=None,

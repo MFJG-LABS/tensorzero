@@ -7,7 +7,7 @@ use tensorzero_derive::TensorZeroDeserialize;
 
 #[derive(ts_rs::TS, Clone, Debug, JsonSchema, PartialEq, Serialize, TensorZeroDeserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
 pub enum OpenAIGrader {
@@ -81,9 +81,11 @@ impl std::fmt::Display for OpenAIGrader {
 }
 
 #[cfg(feature = "pyo3")]
-impl<'py> FromPyObject<'py> for Box<OpenAIGrader> {
-    fn extract_bound(ob: &Bound<'py, PyAny>) -> PyResult<Self> {
-        Ok(Box::new(OpenAIGrader::extract_bound(ob)?))
+impl FromPyObject<'_, '_> for Box<OpenAIGrader> {
+    type Error = PyErr;
+
+    fn extract(ob: Borrowed<'_, '_, PyAny>) -> PyResult<Self> {
+        Ok(Box::new(OpenAIGrader::extract(ob)?))
     }
 }
 
@@ -100,7 +102,10 @@ impl<'py> IntoPyObject<'py> for Box<OpenAIGrader> {
 
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "OpenAIStringCheckOp"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "OpenAIStringCheckOp")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum OpenAIStringCheckOp {
     Eq,    // equals
@@ -118,7 +123,10 @@ impl std::fmt::Display for OpenAIStringCheckOp {
 
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "OpenAISimilarityMetric"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "OpenAISimilarityMetric")
+)]
 #[serde(rename_all = "snake_case")]
 pub enum OpenAISimilarityMetric {
     FuzzyMatch, // fuzzy_match
@@ -143,7 +151,7 @@ impl std::fmt::Display for OpenAISimilarityMetric {
 #[derive(ts_rs::TS, Clone, Copy, Debug, Deserialize, Serialize, PartialEq, JsonSchema)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 pub enum OpenAIRFTRole {
     Developer,
     User,
@@ -168,7 +176,10 @@ impl OpenAIRFTRole {
 
 #[derive(ts_rs::TS, Clone, Debug, Serialize, Deserialize, PartialEq, JsonSchema)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "OpenAIModelGraderInputMessage"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "OpenAIModelGraderInputMessage")
+)]
 pub struct OpenAIModelGraderInput {
     pub role: OpenAIRFTRole,
     pub content: String,

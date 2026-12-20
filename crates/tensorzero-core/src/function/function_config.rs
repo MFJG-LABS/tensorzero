@@ -89,7 +89,7 @@ impl std::fmt::Display for FunctionConfigJsonPyClass {
 #[derive(Copy, Clone, Debug, PartialEq, Deserialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 pub enum FunctionConfigType {
     Chat,
     Json,

@@ -62,7 +62,7 @@ pub enum OptimizerConfig {
 
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, TensorZeroDeserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 #[serde(tag = "type")]
 #[serde(rename_all = "snake_case")]
 pub enum OptimizationJobHandle {

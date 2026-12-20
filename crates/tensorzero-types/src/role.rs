@@ -17,7 +17,7 @@ pub const ASSISTANT_TEXT_TEMPLATE_VAR: &str = "assistant_text";
 #[derive(ts_rs::TS, Clone, Copy, Debug, Deserialize, PartialEq, Serialize, JsonSchema)]
 #[ts(export)]
 #[serde(rename_all = "snake_case")]
-#[cfg_attr(feature = "pyo3", pyclass)]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object))]
 #[export_schema]
 pub enum Role {
     User,

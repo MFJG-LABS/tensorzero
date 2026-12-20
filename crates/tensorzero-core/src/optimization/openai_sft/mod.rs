@@ -23,7 +23,10 @@ pub struct OpenAISFTConfig {
 /// `provider_types.openai` defaults in the gateway config.
 #[derive(ts_rs::TS, Clone, Debug, Default, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export, optional_fields)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "OpenAISFTConfig"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "OpenAISFTConfig")
+)]
 pub struct UninitializedOpenAISFTConfig {
     pub model: String,
     pub batch_size: Option<usize>,
@@ -103,15 +106,14 @@ impl UninitializedOpenAISFTConfig {
     #[expect(unused_variables)]
     #[pyo3(signature = (*, model, batch_size=None, learning_rate_multiplier=None, n_epochs=None, seed=None, suffix=None))]
     fn __init__(
-        this: Py<Self>,
+        this: &Bound<'_, Self>,
         model: String,
         batch_size: Option<usize>,
         learning_rate_multiplier: Option<f64>,
         n_epochs: Option<usize>,
         seed: Option<u64>,
         suffix: Option<String>,
-    ) -> Py<Self> {
-        this
+    ) {
     }
 }
 
@@ -132,7 +134,7 @@ impl UninitializedOpenAISFTConfig {
 /// All configuration needed for polling comes from provider_types at poll time.
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct OpenAISFTJobHandle {
     pub job_id: String,
     /// A url to a human-readable page for the job.

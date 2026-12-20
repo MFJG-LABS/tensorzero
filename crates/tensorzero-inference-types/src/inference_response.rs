@@ -44,7 +44,7 @@ pub enum ContentBlockChatOutput {
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, Serialize, PartialEq, JsonSchema)]
 #[export_schema]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct JsonInferenceOutput {
     /// This is never omitted from the response even if it's None. A `null` value indicates no output from the model.
     /// It's rare and unexpected from the model, but it's possible.

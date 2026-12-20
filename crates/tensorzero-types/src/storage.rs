@@ -47,7 +47,7 @@ pub enum StorageKind {
 #[derive(ts_rs::TS, Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[ts(export)]
 #[export_schema]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct StoragePath {
     pub kind: StorageKind,
     #[serde(

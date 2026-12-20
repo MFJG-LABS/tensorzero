@@ -45,7 +45,10 @@ pub struct DiclOptimizationConfig {
 /// Credentials come from `provider_types.openai.defaults` in the gateway configuration.
 #[derive(ts_rs::TS, Clone, Debug, Deserialize, JsonSchema, PartialEq, Serialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str, name = "DICLOptimizationConfig"))]
+#[cfg_attr(
+    feature = "pyo3",
+    pyclass(from_py_object, str, name = "DICLOptimizationConfig")
+)]
 pub struct UninitializedDiclOptimizationConfig {
     pub embedding_model: String,
     pub variant_name: String,
@@ -175,7 +178,7 @@ impl UninitializedDiclOptimizationConfig {
     #[expect(unused_variables, clippy::too_many_arguments)]
     #[pyo3(signature = (*, embedding_model, variant_name, function_name, dimensions=None, batch_size=None, max_concurrency=None, k=None, model=None, append_to_existing_variants=None))]
     fn __init__(
-        this: Py<Self>,
+        this: &Bound<'_, Self>,
         embedding_model: String,
         variant_name: String,
         function_name: String,
@@ -185,8 +188,7 @@ impl UninitializedDiclOptimizationConfig {
         k: Option<u32>,
         model: Option<String>,
         append_to_existing_variants: Option<bool>,
-    ) -> Py<Self> {
-        this
+    ) {
     }
 }
 
@@ -221,7 +223,7 @@ impl UninitializedDiclOptimizationConfig {
 
 #[derive(ts_rs::TS, Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[ts(export)]
-#[cfg_attr(feature = "pyo3", pyclass(str))]
+#[cfg_attr(feature = "pyo3", pyclass(from_py_object, str))]
 pub struct DiclOptimizationJobHandle {
     pub embedding_model: String,
     pub k: u32,

@@ -219,6 +219,7 @@ impl From<UninitializedGEPAConfig> for StoredGEPAConfig {
 impl UninitializedGEPAConfig {
     #[new]
     #[pyo3(signature = (
+        *,
         function_name,
         evaluation_name,
         analysis_model,

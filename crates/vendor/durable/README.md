@@ -387,50 +387,50 @@ This is useful when you need to guarantee that a task is only enqueued if relate
 
 ### Client
 
-| Type | Description |
-|------|-------------|
-| [`Durable`] | Main client for spawning tasks and managing queues |
-| [`DurableBuilder`] | Builder for configuring the client |
-| [`Worker`] | Background worker that processes tasks |
+| Type               | Description                                        |
+| ------------------ | -------------------------------------------------- |
+| [`Durable`]        | Main client for spawning tasks and managing queues |
+| [`DurableBuilder`] | Builder for configuring the client                 |
+| [`Worker`]         | Background worker that processes tasks             |
 
 ### Task Definition
 
-| Type | Description |
-|------|-------------|
-| [`Task`] | Trait for defining task types |
-| [`TaskContext`] | Context passed to task execution |
-| [`TaskResult<T>`] | Result type alias for task returns |
-| [`TaskError`] | Error type with control flow signals and user errors |
-| [`TaskError::user()`] | Helper to create user errors with JSON data |
-| [`TaskError::user_message()`] | Helper to create string user errors |
-| [`TaskHandle<T>`] | Handle to a spawned subtask (returned by `ctx.spawn()`) |
+| Type                          | Description                                             |
+| ----------------------------- | ------------------------------------------------------- |
+| [`Task`]                      | Trait for defining task types                           |
+| [`TaskContext`]               | Context passed to task execution                        |
+| [`TaskResult<T>`]             | Result type alias for task returns                      |
+| [`TaskError`]                 | Error type with control flow signals and user errors    |
+| [`TaskError::user()`]         | Helper to create user errors with JSON data             |
+| [`TaskError::user_message()`] | Helper to create string user errors                     |
+| [`TaskHandle<T>`]             | Handle to a spawned subtask (returned by `ctx.spawn()`) |
 
 ### Configuration
 
-| Type | Description |
-|------|-------------|
-| [`SpawnOptions`] | Options for spawning tasks (retries, headers, queue) |
-| [`WorkerOptions`] | Options for worker configuration (concurrency, timeouts) |
-| [`RetryStrategy`] | Retry behavior: `None`, `Fixed`, or `Exponential` |
-| [`CancellationPolicy`] | Auto-cancel tasks based on delay or duration |
+| Type                   | Description                                              |
+| ---------------------- | -------------------------------------------------------- |
+| [`SpawnOptions`]       | Options for spawning tasks (retries, headers, queue)     |
+| [`WorkerOptions`]      | Options for worker configuration (concurrency, timeouts) |
+| [`RetryStrategy`]      | Retry behavior: `None`, `Fixed`, or `Exponential`        |
+| [`CancellationPolicy`] | Auto-cancel tasks based on delay or duration             |
 
 ### Cron Scheduling
 
-| Type | Description |
-|------|-------------|
+| Type                | Description                                                               |
+| ------------------- | ------------------------------------------------------------------------- |
 | [`ScheduleOptions`] | Options for creating a cron schedule (task, expression, params, metadata) |
-| [`ScheduleInfo`] | Information about an existing schedule |
-| [`ScheduleFilter`] | Filter for listing schedules (by task name or metadata) |
-| [`setup_pgcron()`] | Initialize the pg_cron extension |
+| [`ScheduleInfo`]    | Information about an existing schedule                                    |
+| [`ScheduleFilter`]  | Filter for listing schedules (by task name or metadata)                   |
+| [`setup_pgcron()`]  | Initialize the pg_cron extension                                          |
 
 ### Results
 
-| Type | Description |
-|------|-------------|
-| [`SpawnResult`] | Returned when spawning a task (task_id, run_id, attempt) |
-| [`TaskPollResult`] | Result of polling a task (status, output, error) |
-| [`TaskStatus`] | Task state: `Pending`, `Running`, `Sleeping`, `Completed`, `Failed`, `Cancelled` |
-| [`ControlFlow`] | Signals for suspension and cancellation |
+| Type               | Description                                                                      |
+| ------------------ | -------------------------------------------------------------------------------- |
+| [`SpawnResult`]    | Returned when spawning a task (task_id, run_id, attempt)                         |
+| [`TaskPollResult`] | Result of polling a task (status, output, error)                                 |
+| [`TaskStatus`]     | Task state: `Pending`, `Running`, `Sleeping`, `Completed`, `Failed`, `Cancelled` |
+| [`ControlFlow`]    | Signals for suspension and cancellation                                          |
 
 ## Environment Variables
 

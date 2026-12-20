@@ -38,29 +38,29 @@ cargo bench -- --baseline main
 
 Measures task processing performance.
 
-| Benchmark | Description |
-|-----------|-------------|
-| `spawn_latency/single_spawn` | Time to enqueue a single task |
-| `task_throughput/workers/{1,2,4,8}` | Tasks/second with varying worker concurrency |
-| `e2e_completion/single_task_roundtrip` | Full spawn-to-completion latency |
+| Benchmark                              | Description                                  |
+| -------------------------------------- | -------------------------------------------- |
+| `spawn_latency/single_spawn`           | Time to enqueue a single task                |
+| `task_throughput/workers/{1,2,4,8}`    | Tasks/second with varying worker concurrency |
+| `e2e_completion/single_task_roundtrip` | Full spawn-to-completion latency             |
 
 ### checkpoint.rs
 
 Measures checkpoint (step) overhead.
 
-| Benchmark | Description |
-|-----------|-------------|
-| `step_cache_miss/steps/{10,50,100}` | First execution with N checkpoint steps |
-| `step_cache_hit/steps/{10,50,100}` | Replay execution (checkpoints already cached) |
+| Benchmark                                       | Description                                       |
+| ----------------------------------------------- | ------------------------------------------------- |
+| `step_cache_miss/steps/{10,50,100}`             | First execution with N checkpoint steps           |
+| `step_cache_hit/steps/{10,50,100}`              | Replay execution (checkpoints already cached)     |
 | `large_payload_checkpoint/size_kb/{1,100,1000}` | Checkpoint persistence for 1KB/100KB/1MB payloads |
 
 ### concurrency.rs
 
 Measures multi-worker contention behavior.
 
-| Benchmark | Description |
-|-----------|-------------|
-| `concurrent_claims/workers/{2,4,8,16}` | Task completion time with N competing workers |
+| Benchmark                                      | Description                                         |
+| ---------------------------------------------- | --------------------------------------------------- |
+| `concurrent_claims/workers/{2,4,8,16}`         | Task completion time with N competing workers       |
 | `claim_latency/scenario/{baseline,contention}` | Single worker vs 8 workers claiming from same queue |
 
 ## Output

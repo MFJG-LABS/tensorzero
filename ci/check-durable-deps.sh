@@ -25,17 +25,21 @@ else
     echo "✓ workspace durable dependency points at vendor/durable"
 fi
 
-if [ -f crates/Cargo.lock ] && grep -q 'github.com/tensorzero/durable' crates/Cargo.lock; then
-    echo "❌ ERROR: crates/Cargo.lock still references the archived tensorzero/durable git repository"
-    FOUND_ISSUES=1
-else
-    echo "✓ lockfile has no archived durable git reference"
-fi
+while IFS= read -r lock; do
+    [ -n "$lock" ] || continue
+    if grep -q -E 'github\.com/tensorzero/(durable|tensorzero)' "$lock"; then
+        echo "❌ ERROR: $lock still references the archived tensorzero organization"
+        FOUND_ISSUES=1
+    fi
+done < <(find . -name "Cargo.lock" \
+    -not -path "*/node_modules/*" \
+    -not -path "*/target/*" \
+    -not -path "./crates/vendor/durable/*")
 
 while IFS= read -r toml; do
     [ -n "$toml" ] || continue
-    if grep -q 'github.com/tensorzero/durable' "$toml"; then
-        echo "❌ ERROR: $toml still depends on github.com/tensorzero/durable"
+    if grep -q -E 'github\.com/tensorzero/(durable|tensorzero)' "$toml"; then
+        echo "❌ ERROR: $toml still depends on the archived tensorzero organization"
         FOUND_ISSUES=1
     fi
 done < <(find . -name "Cargo.toml" \

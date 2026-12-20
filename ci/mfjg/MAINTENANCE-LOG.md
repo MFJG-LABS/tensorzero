@@ -62,11 +62,14 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   workspace membership to keep the lockfile closure unchanged.
   `ci/check-durable-deps.sh` verifies the vendored copy and rejects git
   references to the archived repository.
-- Repointed `examples/autopilot/benchmarks/config-applier-cli/Cargo.toml` from
-  the archived `tensorzero/tensorzero` branch to the pinned MFJG release source
-  (`2d02382e6879d1816447da32aa2eb43a1fd81352`), and removed the two disabled
-  autopilot workflows that referenced the absent `tensorzero/autopilot`
-  repository.
+- Replaced the archived-repository git dependency in
+  `examples/autopilot/benchmarks/config-applier-cli/Cargo.toml` with the
+  in-repo `crates/config-applier` path dependency; regenerated both example
+  Cargo.locks (`cursor/feedback` and the benchmark CLI) and updated the
+  benchmark Docker build context to the repository root so `crates/` is
+  available. Also removed the two disabled autopilot workflows that referenced
+  the absent `tensorzero/autopilot` repository. `ci/check-durable-deps.sh` now
+  scans every Cargo.toml/Cargo.lock for archived `tensorzero` org references.
 - Confirmed the 2026-12-19 publish run `50504608486` succeeded for source
   `2d02382e6879d1816447da32aa2eb43a1fd81352`, and created the annotated tag
   `2026.6.0-mfjg.1` plus the GitHub release entry. The protected release

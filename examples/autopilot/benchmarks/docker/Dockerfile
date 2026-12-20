@@ -1,10 +1,12 @@
 ARG GATEWAY_TAG=latest
 
-# Stage 1: Build config-applier-cli
-FROM rust:1.93 AS rust-builder
+# Stage 1: Build config-applier-cli (build context is the repository root)
+FROM rust:1.94.0 AS rust-builder
 
-WORKDIR /build
-COPY config-applier-cli/ ./
+WORKDIR /src
+COPY crates/ crates/
+COPY examples/autopilot/benchmarks/config-applier-cli/ examples/autopilot/benchmarks/config-applier-cli/
+WORKDIR /src/examples/autopilot/benchmarks/config-applier-cli
 RUN cargo build --release
 
 # Stage 2: Eval container
@@ -21,7 +23,7 @@ ENV UV_PYTHON_INSTALL_DIR=/opt/python
 RUN uv python install 3.13
 
 # Copy config-applier CLI from builder
-COPY --from=rust-builder /build/target/release/config-applier-cli /usr/local/bin/config-applier-cli
+COPY --from=rust-builder /src/examples/autopilot/benchmarks/config-applier-cli/target/release/config-applier-cli /usr/local/bin/config-applier-cli
 
 # Set up Python project
 WORKDIR /app

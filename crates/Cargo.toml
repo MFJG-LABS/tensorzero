@@ -39,6 +39,7 @@ members = [
     "ts-executor-pool",
 ]
 resolver = "2"
+exclude = ["vendor/durable"]
 
 [workspace.package]
 version = "2026.6.0-mfjg.1"
@@ -140,7 +141,7 @@ schemars = "1.1.0"
 serde_arrow = { version = "0.14", features = ["arrow-58"] }
 blake3 = "1.8.5"
 moka = { version = "0.12.15", features = ["sync"] }
-durable = { path = "../vendor/durable" }
+durable = { path = "vendor/durable" }
 durable-tools-spawn = { path = "durable-tools-spawn" }
 tensorzero = { path = "tensorzero-client" }
 tensorzero-core = { path = "tensorzero-core" }

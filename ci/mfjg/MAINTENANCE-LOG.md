@@ -56,14 +56,17 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   `archive/2026-12-20/mfjg/release-2026.6.0-mfjg.1`); it is not the release
   source and must not be deployed.
 - Vendored the archived `tensorzero/durable` crate at commit
-  `b5f2664bc12e154a3ed00281c1a14a8c7406eae1` under `vendor/durable/` and
-  switched `crates/Cargo.toml` to a path dependency. `ci/check-durable-deps.sh`
-  now verifies the vendored copy and rejects git references to the archived
+  `b5f2664bc12e154a3ed00281c1a14a8c7406eae1` under `crates/vendor/durable/`
+  (included in the existing `COPY crates/` container build stages) and switched
+  `crates/Cargo.toml` to the path dependency `vendor/durable`, excluded from
+  workspace membership to keep the lockfile closure unchanged.
+  `ci/check-durable-deps.sh` verifies the vendored copy and rejects git
+  references to the archived repository.
+- Repointed `examples/autopilot/benchmarks/config-applier-cli/Cargo.toml` from
+  the archived `tensorzero/tensorzero` branch to the pinned MFJG release source
+  (`2d02382e6879d1816447da32aa2eb43a1fd81352`), and removed the two disabled
+  autopilot workflows that referenced the absent `tensorzero/autopilot`
   repository.
-- Replaced the archived-repository git dependency in
-  `examples/autopilot/benchmarks/config-applier-cli/Cargo.toml` with an in-repo
-  path dependency, and removed the two disabled autopilot workflows that
-  referenced the absent `tensorzero/autopilot` repository.
 - Confirmed the 2026-12-19 publish run `50504608486` succeeded for source
   `2d02382e6879d1816447da32aa2eb43a1fd81352`, and created the annotated tag
   `2026.6.0-mfjg.1` plus the GitHub release entry. The protected release

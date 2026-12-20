@@ -13,7 +13,7 @@ source commit plus the published registry digest. Branches named
 release sources.
 
 Archived upstream dependencies must be mirrored inside this repository before
-they are consumed (see `vendor/README.md` and `ci/check-durable-deps.sh`).
+they are consumed (see `crates/vendor/README.md` and `ci/check-durable-deps.sh`).
 
 Before changes are promoted, retain an image archive and its SHA-256 receipt
 outside the repository. `docker load --input <verified-archive>` can restore

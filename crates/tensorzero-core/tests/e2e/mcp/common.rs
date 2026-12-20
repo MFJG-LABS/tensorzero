@@ -47,7 +47,9 @@ impl McpTestClient {
         match self.client.call_tool(params).await {
             Ok(result) => result,
             // JSON-RPC errors (e.g. deserialization failures) are treated as tool errors
-            Err(e) => CallToolResult::error(vec![rmcp::model::Content::text(format!("{e:?}"))]),
+            Err(e) => {
+                CallToolResult::error(vec![rmcp::model::ContentBlock::text(format!("{e:?}"))])
+            }
         }
     }
 

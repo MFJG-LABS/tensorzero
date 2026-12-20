@@ -14,7 +14,7 @@ use rmcp::{
         router::tool::{ToolRoute, ToolRouter},
         tool::ToolCallContext,
     },
-    model::{CallToolResult, Content, Implementation, ServerCapabilities, ServerInfo, Tool},
+    model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerInfo, Tool},
     tool_handler,
 };
 #[expect(
@@ -180,9 +180,11 @@ impl ToolVisitor for McpToolVisitor {
                                     None,
                                 )
                             })?;
-                            Ok(CallToolResult::success(vec![Content::text(json)]))
+                            Ok(CallToolResult::success(vec![ContentBlock::text(json)]))
                         }
-                        Err(e) => Ok(CallToolResult::error(vec![Content::text(e.to_string())])),
+                        Err(e) => Ok(CallToolResult::error(vec![ContentBlock::text(
+                            e.to_string(),
+                        )])),
                     }
                 })
             },

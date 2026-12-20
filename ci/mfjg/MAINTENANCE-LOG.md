@@ -64,6 +64,14 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   `examples/autopilot/benchmarks/config-applier-cli/Cargo.toml` with an in-repo
   path dependency, and removed the two disabled autopilot workflows that
   referenced the absent `tensorzero/autopilot` repository.
+- Confirmed the 2026-12-19 publish run `50504608486` succeeded for source
+  `2d02382e6879d1816447da32aa2eb43a1fd81352`, and created the annotated tag
+  `2026.6.0-mfjg.1` plus the GitHub release entry. The protected release
+  branch could not be deleted (repository rule `29868657`), so its archive tag
+  and warning are recorded above. GHCR package metadata read is blocked for
+  the current operator token without `read:packages`; an anonymous registry
+  request was refused (401), so the package visibility/pull policy still needs
+  authenticated verification.
 
 ## Known open items
 
@@ -75,3 +83,9 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   in the private runners repository.
 - Live-provider testing requires an authorized environment with test-only
   credentials; no real-provider coverage is claimed by this log.
+- `tensorzero-http tests::test_concurrent_requests_helper` is a pre-existing
+  machine-specific loopback burst failure (observed on older revisions as
+  well); track/quarantine it so it cannot mask a later regression.
+- TensorZero release adoption blockers remain outside this log: authenticated
+  GHCR pull/visibility verification, live-provider testing, ClickHouse
+  backup/rollback note, and the off-host image archive plus SHA-256 receipt.

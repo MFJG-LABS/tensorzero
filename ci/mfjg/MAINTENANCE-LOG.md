@@ -47,6 +47,24 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   temporary worktrees after verifying each branch's changes were absorbed;
   the base-pins backup branch is retained.
 
+## 2026-12-20
+
+- Release provenance made explicit: annotated tag `2026.6.0-mfjg.1` points at
+  the published source `2d02382e6879d1816447da32aa2eb43a1fd81352` on
+  `mfjg/main`. `mfjg/release-2026.6.0-mfjg.1` is a protected historical
+  candidate snapshot at `debed6f3c` (preserved by the archive tag
+  `archive/2026-12-20/mfjg/release-2026.6.0-mfjg.1`); it is not the release
+  source and must not be deployed.
+- Vendored the archived `tensorzero/durable` crate at commit
+  `b5f2664bc12e154a3ed00281c1a14a8c7406eae1` under `vendor/durable/` and
+  switched `crates/Cargo.toml` to a path dependency. `ci/check-durable-deps.sh`
+  now verifies the vendored copy and rejects git references to the archived
+  repository.
+- Replaced the archived-repository git dependency in
+  `examples/autopilot/benchmarks/config-applier-cli/Cargo.toml` with an in-repo
+  path dependency, and removed the two disabled autopilot workflows that
+  referenced the absent `tensorzero/autopilot` repository.
+
 ## Known open items
 
 - Full E2E/UI suites remain blocked by upstream fixture bucket access

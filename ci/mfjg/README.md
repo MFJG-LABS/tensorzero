@@ -7,6 +7,14 @@ image digest and the seven function names plus one synthetic exhaustion route
 (`exhausted`) with their routing widths used for parity. It contains no
 private runtime configuration or credentials.
 
+Release provenance is the annotated git tag `2026.6.0-mfjg.N` at the exact
+source commit plus the published registry digest. Branches named
+`mfjg/release-*` are protected candidate snapshots and are not authoritative
+release sources.
+
+Archived upstream dependencies must be mirrored inside this repository before
+they are consumed (see `vendor/README.md` and `ci/check-durable-deps.sh`).
+
 Before changes are promoted, retain an image archive and its SHA-256 receipt
 outside the repository. `docker load --input <verified-archive>` can restore
 image availability; it does not change a running deployment. Runtime rollback

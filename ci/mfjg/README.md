@@ -12,6 +12,17 @@ source commit plus the published registry digest. Branches named
 `mfjg/release-*` are protected candidate snapshots and are not authoritative
 release sources.
 
+Branch model (reconciled 2026-12-20): land maintenance and release work on
+`mfjg/main`; `main` is intended as the frozen upstream mirror. A content audit
+found the 36 commits that `main` carried beyond the upstream baseline were all
+fork-authored, with 34 already present or superseded on `mfjg/main`; only the
+missing `#66` mlflow lock refresh was carried into `mfjg/main`. Resetting
+`main` to the upstream baseline is currently blocked by organization rulesets
+`27807161` (deletion/non-fast-forward) and `28024338` (pull-request required)
+on the default branch, with no bypass actors; changing the default branch to
+`mfjg/main` and/or adjusting those rules is an owner decision, not something a
+contributor should bypass. Do not open new maintenance PRs against `main`.
+
 Archived upstream dependencies must be mirrored inside this repository before
 they are consumed (see `crates/vendor/README.md` and `ci/check-durable-deps.sh`).
 

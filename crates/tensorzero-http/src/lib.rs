@@ -1000,6 +1000,13 @@ mod tests {
         let mut tasks = JoinSet::new();
         let num_tasks: usize = 1000;
         for i in 0..num_tasks {
+            // macOS caps the loopback listener accept queue (kern.ipc.somaxconn=128 by
+            // default). A single 1000-connection burst overflows it and the kernel resets
+            // excess connects with ECONNRESET; yield periodically so accepts drain.
+            #[cfg(target_os = "macos")]
+            if i > 0 && i % 50 == 0 {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
             let client = client.clone();
             if i % 2 == 0 {
                 tasks.spawn(async move {

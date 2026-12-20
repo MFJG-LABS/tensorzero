@@ -78,6 +78,19 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   the current operator token without `read:packages`; an anonymous registry
   request was refused (401), so the package visibility/pull policy still needs
   authenticated verification.
+- Branch-model reconciliation: `main` is 36 commits ahead of `mfjg/main` at
+  the upstream baseline `62eb8f63e`; all 36 are fork-authored, 34 are already
+  present or superseded on `mfjg/main`, and the one real gap — the `#66`
+  mlflow 3.18.0 fixture lock refresh (`fef35ee7c`) — was cherry-picked here.
+  Added the archived-upstream sentence to `README.md`. Resetting `main` to the
+  upstream mirror requires an owner decision to adjust the default branch
+  and/or rulesets `27807161` and `28024338` (no bypass actors); until then
+  maintenance lands only on `mfjg/main`.
+- Dependabot baseline: default branch `main` reports 140 open alerts (npm 121,
+  Rust 19); 118 are already fixed on `mfjg/main`, leaving 22 there (16 `rmcp`,
+  2 `pyo3`, 1 `thrift`, 2 `glob`, 1 `@babel/core`). The npm `glob`/
+  `@babel/core` bumps are in a separate PR; the `rmcp` 2.1.0, `pyo3` 0.29.0,
+  and `thrift` 0.23.0 majors still need a compatibility pass.
 
 ## Known open items
 

@@ -17,7 +17,8 @@ never overwrite its tag or image tag.
   release provenance docs) is merged into `mfjg/main` and its CI is green.
 - Branch-model decision recorded; if `main` stays the frozen upstream mirror,
   all maintenance changes for this release are on `mfjg/main` only.
-- Any included vulnerability/test-quarantine PRs are merged into `mfjg/main`.
+- Vulnerability/test-quarantine PRs #70, #71, #74, #75, and #76 are merged
+  into `mfjg/main` (tip `6e12a575b` or later) and their CI is green.
 - `bash ci/check-durable-deps.sh` is green on the proposed release source and
   `git grep -E 'github\.com/tensorzero/(durable|tensorzero)' -- '*Cargo.toml' '*Cargo.lock'`
   returns nothing.
@@ -47,8 +48,8 @@ Use the same file set as the `2026.6.0-mfjg.1` release commit (`793b40203`):
 
 1. `cargo fmt --check` and
    `cargo clippy --all-targets --all-features -- -D warnings` from `crates/`.
-2. `cargo test-unit-fast`, with the loopback concurrency test fix included or
-   any remaining failure recorded as a real regression.
+2. `cargo test-unit-fast`, with the #70 loopback concurrency test fix
+   included; any failure is recorded as a real regression.
 3. `ci/mfjg` unittest gate.
 4. Build the exact-source Linux/ARM64 gateway image with `--locked` and the
    performance profile; record image ID, architecture, source SHA, labels.

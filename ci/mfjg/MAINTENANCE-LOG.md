@@ -124,6 +124,13 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
 - `tensorzero-http tests::test_concurrent_requests_helper`: the macOS loopback
   burst was paced in #70 (10 ms every 50 spawns); treat any recurrence as a
   regression.
+- Default branch `main` still reports 140 open Dependabot alerts because
+  Dependabot evaluates only the default branch; 0 of those alerts match a
+  resolved version on `mfjg/main` after #71/#74/#75/#76. Closing them requires
+  the owner-gated default-branch reconciliation (rulesets `27807161` and
+  `28024338` have no bypass actors).
 - TensorZero release adoption blockers remain outside this log: authenticated
   GHCR pull/visibility verification, live-provider testing, ClickHouse
   backup/rollback note, and the off-host image archive plus SHA-256 receipt.
+  `2026.6.0-mfjg.2` is not tagged or published; follow the preconditions in
+  `ci/mfjg/RELEASE-PLAN-2026.6.0-mfjg.2.md`.

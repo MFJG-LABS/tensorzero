@@ -1,0 +1,13 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["local>MFJG-LABS/.github"],
+  "baseBranches": ["mfjg/main"],
+  "ignorePaths": [
+    "examples/**",
+    "crates/vendor/**",
+    "crates/target/**",
+    "crates/tensorzero-core/tests/load/**",
+    "crates/tensorzero-core/tests/mock-provider-api/**",
+    "**/fixtures/**"
+  ]
+}

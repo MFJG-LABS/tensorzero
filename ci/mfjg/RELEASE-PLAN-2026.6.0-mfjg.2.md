@@ -1,7 +1,8 @@
 # TensorZero maintenance release plan — 2026.6.0-mfjg.2
 
-Status: preparation checklist; not a release. Do not tag, publish, or change
-fleet pins until every gate is satisfied.
+Status: preparation checklist; repo-side version bump landed in #78 and the
+baseline checks pass. Not a release. Do not tag, publish, or change fleet pins
+until every gate is satisfied.
 
 ## Purpose
 
@@ -31,6 +32,10 @@ never overwrite its tag or image tag.
   live-provider coverage is claimed without an authorized
   test-only-credential environment.
 
+Repo-side status on 2026-12-21: preconditions above are satisfied on
+`mfjg/main`; exact-source qualification, publish/provenance, and fleet-adoption
+gates remain open.
+
 ## Version bump
 
 Use the same file set as the `2026.6.0-mfjg.1` release commit (`793b40203`):
@@ -39,10 +44,12 @@ Use the same file set as the `2026.6.0-mfjg.1` release commit (`793b40203`):
 - `crates/tensorzero-python/Cargo.toml`, `crates/Cargo.lock`, and example
   lockfiles as required
 - `ui/package.json`
-- `examples/production-deployment-k8s-helm/Chart.yaml`, `values.yaml`,
-  `README.md`, and render snapshots
-- `plugins/tensorzero/.claude-plugin/plugin.json`
+- `examples/production-deployment-k8s-helm/Chart.yaml` and render snapshots
+  (`values.yaml` and `README.md` carry only the intentional upstream UI tag
+  `2026.6.0`, not the gateway version)
+- `for-agents/plugins/tensorzero/.claude-plugin/plugin.json`
 - Commit convention: `release: set 2026.6.0-mfjg.2 gateway version (#NN)`
+- Landed in #78 (`35d9ac27a`).
 
 ## Qualification gates
 

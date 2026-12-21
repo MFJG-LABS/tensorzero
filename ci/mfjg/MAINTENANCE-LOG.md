@@ -88,9 +88,28 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   maintenance lands only on `mfjg/main`.
 - Dependabot baseline: default branch `main` reports 140 open alerts (npm 121,
   Rust 19); 118 are already fixed on `mfjg/main`, leaving 22 there (16 `rmcp`,
-  2 `pyo3`, 1 `thrift`, 2 `glob`, 1 `@babel/core`). The npm `glob`/
-  `@babel/core` bumps are in a separate PR; the `rmcp` 2.1.0, `pyo3` 0.29.0,
-  and `thrift` 0.23.0 majors still need a compatibility pass.
+  2 `pyo3`, 1 `thrift`, 2 `glob`, 1 `@babel/core`). All of those were
+  subsequently remediated on `mfjg/main` in #71 (`glob` 14.0.6,
+  `@babel/core` 7.29.6), #74 (arrow/parquet 58.4.2, thrift 0.23.0), #75
+  (`rmcp` =2.1.0), and #76 (`pyo3` 0.29.3). The default branch `main` alert
+  count remains until the owner-gated default-branch reconciliation occurs.
+- Merged the dependency and test remediation batch into `mfjg/main`: #70 paces
+  the macOS `test_concurrent_requests_helper` connection burst (10 ms every 50
+  spawns) to avoid `kern.ipc.somaxconn=128` accept-queue exhaustion; #71 adds
+  npm overrides `glob` 14.0.6 and `@babel/core` 7.29.6; #72 carries the
+  main-only mlflow lock refresh and records branch reconciliation; #73 adds
+  the `2026.6.0-mfjg.2` release preparation plan; #74 upgrades arrow/parquet
+  to 58.4.2 with `thrift` 0.23.0; #75 upgrades `rmcp` to exactly 2.1.0
+  (`rmcp` 2.2.0 needs an `sse-stream` API absent from the workspace 0.2.3 pin)
+  and migrates `Content` to `ContentBlock`; #76 upgrades `pyo3` to 0.29.3 and
+  `pyo3-async-runtimes` to 0.29.0, updates the `FromPyObject` / `__init__` /
+  `cast` APIs, adds `from_py_object` to 61 pyclasses, and keeps `GEPAConfig`
+  keyword-only with `evaluation_name=None`.
+- CI on the final #76 revision (`287382146`) passed `validate-python`
+  (including stubtest), all four `lint-rust` shards, `rust-test`,
+  `rust-build`, and `validate-node`. Merged revisions on `mfjg/main` are #70
+  `a525cf31d`, #71 `bddc8eecf`, #72 `4609a6cb5`, #73 `a20844c8e`, #74
+  `ecef17838`, #75 `c714b9a18`, and #76 `6e12a575b`.
 
 ## Known open items
 
@@ -102,9 +121,9 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   in the private runners repository.
 - Live-provider testing requires an authorized environment with test-only
   credentials; no real-provider coverage is claimed by this log.
-- `tensorzero-http tests::test_concurrent_requests_helper` is a pre-existing
-  machine-specific loopback burst failure (observed on older revisions as
-  well); track/quarantine it so it cannot mask a later regression.
+- `tensorzero-http tests::test_concurrent_requests_helper`: the macOS loopback
+  burst was paced in #70 (10 ms every 50 spawns); treat any recurrence as a
+  regression.
 - TensorZero release adoption blockers remain outside this log: authenticated
   GHCR pull/visibility verification, live-provider testing, ClickHouse
   backup/rollback note, and the off-host image archive plus SHA-256 receipt.

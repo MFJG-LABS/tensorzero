@@ -1,8 +1,11 @@
 # MFJG fork qualification
 
-This fork preserves upstream history and the deployed `2026.6.0` source at
-`62eb8f63e8ec62018d70420dbf1a8c5d1c026315`. Develop on `mfjg/*` branches; keep
-upstream `main` as the comparison point. `baseline.json` records the original
+This standalone fork preserves upstream history and the deployed `2026.6.0`
+source at `62eb8f63e8ec62018d70420dbf1a8c5d1c026315`. It was detached from the
+GitHub fork network on 2026-12-21 after the upstream `tensorzero/tensorzero`
+repository was archived (last pushed 2026-06-11). It is an independently
+maintained downstream fork, not affiliated with or endorsed by the upstream
+project. Develop on `mfjg/*` branches. `baseline.json` records the original
 image digest and the seven function names plus one synthetic exhaustion route
 (`exhausted`) with their routing widths used for parity. It contains no
 private runtime configuration or credentials.
@@ -12,16 +15,20 @@ source commit plus the published registry digest. Branches named
 `mfjg/release-*` are protected candidate snapshots and are not authoritative
 release sources.
 
-Branch model (reconciled 2026-12-20): land maintenance and release work on
-`mfjg/main`; `main` is intended as the frozen upstream mirror. A content audit
-found the 36 commits that `main` carried beyond the upstream baseline were all
-fork-authored, with 34 already present or superseded on `mfjg/main`; only the
-missing `#66` mlflow lock refresh was carried into `mfjg/main`. Resetting
-`main` to the upstream baseline is currently blocked by organization rulesets
-`27807161` (deletion/non-fast-forward) and `28024338` (pull-request required)
-on the default branch, with no bypass actors; changing the default branch to
-`mfjg/main` and/or adjusting those rules is an owner decision, not something a
-contributor should bypass. Do not open new maintenance PRs against `main`.
+Branch model (updated 2026-12-21): the default branch is `mfjg/main`; all
+maintenance and release work lands there through pull requests. `main` is the
+frozen upstream mirror and is not a maintenance target. Do not open maintenance
+PRs against `main`. A content audit on 2026-12-20 found the 36 commits that
+`main` carried beyond the upstream baseline were all fork-authored, with 34
+already present or superseded on `mfjg/main`; only the missing `#66` mlflow
+lock refresh was carried into `mfjg/main`. After detaching from the fork
+network, the default branch was switched from `main` to `mfjg/main`; the
+`Frozen upstream mirror (main)` repository ruleset blocks deletion and
+non-fast-forward updates on `main`, and the `Main required checks` ruleset is
+scoped to `refs/heads/main`. `mfjg/main` is gated by rulesets `28038780`
+(required contexts `General Checks` and `security`) and `29716941` (squash-only
+merges, resolved review threads). Retiring or resetting `main` remains an
+owner decision requiring a ruleset change.
 
 Archived upstream dependencies must be mirrored inside this repository before
 they are consumed (see `crates/vendor/README.md` and `ci/check-durable-deps.sh`).
@@ -72,8 +79,9 @@ Synthetic rebuild qualification is carried by the private
 [`MFJG-LABS/github-runners-config/.github/workflows/tensorzero-qualification.yml`](https://github.com/MFJG-LABS/github-runners-config/blob/main/.github/workflows/tensorzero-qualification.yml).
 Its [operator requirements](https://github.com/MFJG-LABS/github-runners-config/blob/main/docs/tensorzero-qualification.md)
 are private; public readers may not have access. The dormant public workflow
-has been removed. The public fork keeps upstream `main` as its default and
-MFJG development stays on `mfjg/*` branches.
+has been removed. `mfjg/main` is the default branch and MFJG development stays
+on `mfjg/*` branches; the archived upstream repository is read-only and is not
+a merge target.
 
 The manual private carrier binds the exact reviewed source SHA and full
 `refs/heads/mfjg/...` branch to its separately reviewed carrier SHA on private

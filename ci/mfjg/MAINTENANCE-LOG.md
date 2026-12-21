@@ -111,6 +111,21 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   `a525cf31d`, #71 `bddc8eecf`, #72 `4609a6cb5`, #73 `a20844c8e`, #74
   `ecef17838`, #75 `c714b9a18`, and #76 `6e12a575b`.
 
+## 2026-12-21
+
+- Merged #80 (`chore(fork): finish standalone fork governance`): detached the
+  repository from the upstream fork network after upstream
+  `tensorzero/tensorzero` was archived, switched the default branch from
+  `main` to `mfjg/main`, kept `main` as the frozen upstream mirror, added
+  Renovate configuration, trimmed Dependabot to security-only non-Cargo
+  ecosystems, and replaced inherited CODEOWNERS handles with `@MFJG-dev`.
+- The default-branch switch caused Dependabot to re-evaluate against
+  `mfjg/main`: open alerts dropped from 140 to 2, both low-severity npm
+  `minimatch` GHSA-3924-r96c-gp9w in the root and `clients/openai-node`
+  lockfiles (`11.0.8`; patched `11.0.10`). PR #81 merged (`46d0d6b4e`);
+  Dependabot re-evaluated the default branch and closed both alerts; 0 open
+  alerts remain on `mfjg/main`.
+
 ## Known open items
 
 - Full E2E/UI suites remain blocked by upstream fixture bucket access
@@ -124,11 +139,9 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
 - `tensorzero-http tests::test_concurrent_requests_helper`: the macOS loopback
   burst was paced in #70 (10 ms every 50 spawns); treat any recurrence as a
   regression.
-- Default branch `main` still reports 140 open Dependabot alerts because
-  Dependabot evaluates only the default branch; 0 of those alerts match a
-  resolved version on `mfjg/main` after #71/#74/#75/#76. Closing them requires
-  the owner-gated default-branch reconciliation (rulesets `27807161` and
-  `28024338` have no bypass actors).
+- No open Dependabot alerts remain on `mfjg/main` as of 2026-12-21: #81
+  merged (`46d0d6b4e`) and Dependabot re-evaluated the default branch. `main`
+  is the frozen upstream mirror; no default-branch reset is pending.
 - TensorZero release adoption blockers remain outside this log: authenticated
   GHCR pull/visibility verification, live-provider testing, ClickHouse
   backup/rollback note, and the off-host image archive plus SHA-256 receipt.

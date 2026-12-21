@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: "Exact release version, for example 2026.6.0-mfjg.1"
+        description: "Exact release version, for example 2026.6.0-mfjg.2"
         required: true
         type: string
       qualification_reference:

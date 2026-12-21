@@ -122,8 +122,9 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
 - The default-branch switch caused Dependabot to re-evaluate against
   `mfjg/main`: open alerts dropped from 140 to 2, both low-severity npm
   `minimatch` GHSA-3924-r96c-gp9w in the root and `clients/openai-node`
-  lockfiles (`11.0.8`; patched `11.0.10`). PR #81 bumps both overrides and
-  lockfiles to `11.0.10`.
+  lockfiles (`11.0.8`; patched `11.0.10`). PR #81 merged (`46d0d6b4e`);
+  Dependabot re-evaluated the default branch and closed both alerts; 0 open
+  alerts remain on `mfjg/main`.
 
 ## Known open items
 
@@ -138,11 +139,9 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
 - `tensorzero-http tests::test_concurrent_requests_helper`: the macOS loopback
   burst was paced in #70 (10 ms every 50 spawns); treat any recurrence as a
   regression.
-- Two open Dependabot alerts remain on `mfjg/main` until #81 lands and
-  Dependabot re-evaluates: npm `minimatch` GHSA-3924-r96c-gp9w (low) in the
-  root and `clients/openai-node` lockfiles at `11.0.8`; #81 bumps to
-  `11.0.10`. `main` is now the frozen upstream mirror; no default-branch reset
-  is pending.
+- No open Dependabot alerts remain on `mfjg/main` as of 2026-12-21: #81
+  merged (`46d0d6b4e`) and Dependabot re-evaluated the default branch. `main`
+  is the frozen upstream mirror; no default-branch reset is pending.
 - TensorZero release adoption blockers remain outside this log: authenticated
   GHCR pull/visibility verification, live-provider testing, ClickHouse
   backup/rollback note, and the off-host image archive plus SHA-256 receipt.

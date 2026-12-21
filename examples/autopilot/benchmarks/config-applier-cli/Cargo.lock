@@ -193,7 +193,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "autopilot-client"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "chrono",
  "durable-tools-spawn",
@@ -1021,7 +1021,7 @@ dependencies = [
 
 [[package]]
 name = "config-applier"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "pathdiff",
  "schemars 1.2.3",
@@ -1450,7 +1450,7 @@ dependencies = [
 
 [[package]]
 name = "durable-tools-spawn"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "async-trait",
  "durable",
@@ -2877,7 +2877,7 @@ dependencies = [
 
 [[package]]
 name = "minijinja-utils"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "minijinja",
  "serde",
@@ -3797,7 +3797,7 @@ dependencies = [
 
 [[package]]
 name = "reqwest-sse-stream"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "async-stream",
  "futures",
@@ -4672,7 +4672,7 @@ checksum = "7b2093cf4c8eb1e67749a6762251bc9cd836b6fc171623bd0a9d324d37af2417"
 
 [[package]]
 name = "tensorzero-auth"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "axum",
  "chrono",
@@ -4692,7 +4692,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-config-paths"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "thiserror 2.0.21",
  "toml 1.2.3+spec-1.1.0",
@@ -4701,7 +4701,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-core"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "arc-swap",
  "async-stream",
@@ -4815,7 +4815,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-error"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "autopilot-client",
  "axum",
@@ -4840,7 +4840,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-http"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "bytes",
  "chrono",
@@ -4863,7 +4863,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-inference-types"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "async-trait",
  "derive_builder 0.20.2",
@@ -4894,7 +4894,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-otel"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "axum",
  "clap",
@@ -4927,7 +4927,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-overhead"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "http",
  "metrics",
@@ -4938,7 +4938,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-stored-config"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "futures",
  "rust_decimal",
@@ -4954,7 +4954,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-types"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -4984,7 +4984,7 @@ dependencies = [
 
 [[package]]
 name = "tensorzero-types-providers"
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 dependencies = [
  "serde",
  "serde_json",

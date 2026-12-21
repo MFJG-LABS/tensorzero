@@ -42,7 +42,7 @@ resolver = "2"
 exclude = ["vendor/durable"]
 
 [workspace.package]
-version = "2026.6.0-mfjg.1"
+version = "2026.6.0-mfjg.2"
 rust-version = "1.94.0"
 license = "Apache-2.0"
 edition = "2024"

@@ -16,13 +16,14 @@ permissions:
 
 jobs:
   # MFJG: pinact only lints workflow files, so on pull requests it only needs
-  # to run when something under .github/ changed. The aggregate `security`
-  # job already allows skipped jobs on PR CI (skips are only a failure in the
-  # merge queue, where this filter defaults to running pinact).
+  # to run when something under .github/ changed. Outside pull requests
+  # (merge queue, push, dispatch) pinact always runs, so the aggregate
+  # `security` job never sees a skipped dependency where skips are failures.
   detect-workflow-changes:
     name: detect-workflow-changes
     permissions:
       contents: read # Required for checkout or repository metadata reads.
+      pull-requests: read # dorny/paths-filter reads PR changed files via the API.
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -42,7 +43,13 @@ jobs:
   pinact:
     name: pinact
     needs: [detect-workflow-changes]
-    if: needs.detect-workflow-changes.outputs.workflows == 'true'
+    # Run unconditionally outside pull requests: the merge queue's aggregate
+    # security job rejects skipped dependencies, and dorny/paths-filter emits
+    # 'false' (not an empty string) when the merge group changes nothing under
+    # .github/, so a default of 'true' must not be relied on there.
+    if: >-
+      github.event_name != 'pull_request' ||
+      needs.detect-workflow-changes.outputs.workflows == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -78,6 +85,7 @@ jobs:
     permissions: {}
     if: always()
     needs:
+      - detect-workflow-changes
       - pinact
       - zizmor
     runs-on: ubuntu-latest

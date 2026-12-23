@@ -23,6 +23,9 @@ use crate::db::rate_limiting::{ConsumeTicketsRequest, DisabledRateLimitQueries, 
 use crate::db::valkey::ValkeyConnectionInfo;
 use crate::error::{DelayedError, Error, ErrorDetails};
 
+/// How often to try to consume usage above the estimate while other requests change the balances.
+const MAX_OVERRUN_ATTEMPTS: usize = 10;
+
 /// Manager for rate limiting operations.
 ///
 /// This is the primary interface for consuming and returning rate limit tickets.
@@ -312,13 +315,35 @@ impl RateLimitingManager {
         }
 
         let (consume_result, return_result) = tokio::join!(
-            self.client.consume_tickets(&requests),
+            self.consume_overrun(requests),
             self.client.return_tickets(returns)
         );
 
         consume_result?;
         return_result?;
 
+        Ok(())
+    }
+
+    /// Consumes the usage above what was borrowed. The provider has already served the request,
+    /// so a bucket that cannot cover the whole amount gives what it has left. A single
+    /// `consume_tickets` call would consume nothing from any bucket in that case.
+    async fn consume_overrun(&self, mut requests: Vec<ConsumeTicketsRequest>) -> Result<(), Error> {
+        // More than two attempts are needed only if other requests take tickets in between.
+        for _ in 0..MAX_OVERRUN_ATTEMPTS {
+            let receipts = self.client.consume_tickets(&requests).await?;
+            if receipts.iter().all(|receipt| receipt.success) {
+                return Ok(());
+            }
+            for request in &mut requests {
+                if let Some(receipt) = receipts.iter().find(|r| r.key == request.key) {
+                    request.requested = request.requested.min(receipt.tickets_remaining);
+                }
+            }
+        }
+        tracing::warn!(
+            "Could not consume the usage above the estimate after {MAX_OVERRUN_ATTEMPTS} attempts because other requests kept using the same rate limits"
+        );
         Ok(())
     }
 }
@@ -332,7 +357,8 @@ mod tests {
         EstimatedRateLimitResourceUsage, RateLimit, RateLimitInterval, RateLimitingConfigPriority,
         RateLimitingConfigRule, RateLimitingConfigScopes,
     };
-    use std::collections::HashMap;
+    use googletest::{expect_that, gtest, matchers::eq};
+    use std::collections::{BTreeMap, HashMap};
 
     fn make_token_limit(capacity: u64) -> Arc<RateLimit> {
         Arc::new(RateLimit {
@@ -656,6 +682,131 @@ mod tests {
             result.is_ok(),
             "Should succeed when actual exceeds estimate"
         );
+    }
+
+    type Balances = Arc<std::sync::Mutex<BTreeMap<String, u64>>>;
+
+    /// A client that keeps balances and follows the contract of `RateLimitQueries`: a call that
+    /// one bucket cannot cover consumes nothing from any bucket. After the first such call another
+    /// request takes `taken_in_between` tickets from each bucket.
+    fn create_mock_client_with_balances(
+        mut taken_in_between: u64,
+    ) -> (MockRateLimitQueries, Balances) {
+        let balances = Balances::default();
+        let mut mock = MockRateLimitQueries::new();
+        let shared = balances.clone();
+        mock.expect_consume_tickets().returning(move |requests| {
+            let mut balances = shared.lock().unwrap();
+            let success = requests
+                .iter()
+                .all(|r| r.requested <= *balances.entry(r.key.0.clone()).or_insert(r.capacity));
+            let receipts: Vec<ConsumeTicketsReceipt> = requests
+                .iter()
+                .map(|r| {
+                    let balance = balances.get_mut(&r.key.0).unwrap();
+                    let consumed = if success { r.requested } else { 0 };
+                    *balance -= consumed;
+                    ConsumeTicketsReceipt {
+                        key: r.key.clone(),
+                        success,
+                        tickets_remaining: *balance,
+                        tickets_consumed: consumed,
+                    }
+                })
+                .collect();
+            if !success {
+                let taken = std::mem::take(&mut taken_in_between);
+                balances.values_mut().for_each(|balance| *balance -= taken);
+            }
+            Box::pin(async move { Ok(receipts) })
+        });
+        let shared = balances.clone();
+        mock.expect_return_tickets().returning(move |requests| {
+            let mut balances = shared.lock().unwrap();
+            let receipts: Vec<ReturnTicketsReceipt> = requests
+                .iter()
+                .map(|r| {
+                    let balance = balances.entry(r.key.0.clone()).or_insert(r.capacity);
+                    *balance = r.capacity.min(*balance + r.returned);
+                    ReturnTicketsReceipt {
+                        key: r.key.clone(),
+                        balance: *balance,
+                    }
+                })
+                .collect();
+            Box::pin(async move { Ok(receipts) })
+        });
+        (mock, balances)
+    }
+
+    /// Borrows 100 tokens and $1.00, reports the actual usage, and gives the balances that are
+    /// left: cost first, then tokens.
+    async fn balances_after(
+        limits: Vec<Arc<RateLimit>>,
+        tokens: u64,
+        nano_cost: Option<u64>,
+        taken_in_between: u64,
+    ) -> Vec<u64> {
+        let (mock, balances) = create_mock_client_with_balances(taken_in_between);
+        let config = Arc::new(RateLimitingConfig {
+            rules: vec![RateLimitingConfigRule {
+                limits,
+                scope: RateLimitingConfigScopes::new(vec![]).unwrap(),
+                priority: RateLimitingConfigPriority::Always,
+            }],
+            enabled: true,
+            default_nano_cost: 1_000_000_000,
+            ..Default::default()
+        });
+        let manager = Arc::new(RateLimitingManager::new(config, Arc::new(mock)));
+        let request = MockRateLimitedRequest {
+            tokens: 100,
+            model_inferences: 1,
+        };
+        let borrows = manager
+            .consume_tickets(&make_scope_info(vec![]), &request)
+            .await
+            .unwrap();
+        let actual_usage = RateLimitResourceUsage::Exact {
+            tokens,
+            model_inferences: 1,
+            nano_cost,
+        };
+        manager.return_tickets(borrows, actual_usage).await.unwrap();
+        let balances = balances.lock().unwrap();
+        balances.values().copied().collect()
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_return_tickets_overrun_that_fits_is_charged_in_full() {
+        let balances = balances_after(vec![make_token_limit(200)], 150, None, 0).await;
+        expect_that!(balances, eq(&vec![50]));
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_return_tickets_overrun_above_the_balance_empties_the_bucket() {
+        // 100 of 120 are borrowed and 150 used: 50 more are owed and 20 are left.
+        let balances = balances_after(vec![make_token_limit(120)], 150, None, 0).await;
+        expect_that!(balances, eq(&vec![0]));
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_return_tickets_short_bucket_does_not_spare_the_others() {
+        // The tokens fall short as above. The cost limit can cover its $2.00 overrun.
+        let limits = vec![make_token_limit(120), make_cost_limit(10_000_000_000)];
+        let balances = balances_after(limits, 150, Some(3_000_000_000), 0).await;
+        expect_that!(balances, eq(&vec![7_000_000_000, 0]));
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_return_tickets_overrun_is_retried_when_the_balance_moves() {
+        // Another request takes 5 of the 20 that are left before the second attempt.
+        let balances = balances_after(vec![make_token_limit(120)], 150, None, 5).await;
+        expect_that!(balances, eq(&vec![0]));
     }
 
     #[tokio::test]

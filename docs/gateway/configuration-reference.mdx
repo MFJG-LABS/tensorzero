@@ -5013,6 +5013,7 @@ See [Enforce Custom Rate Limits](/operations/enforce-custom-rate-limits/) for a 
 
 The default cost in dollars used to estimate each request's cost upfront when cost rate limiting is active.
 After a request completes, the gateway adjusts the consumed budget based on the actual cost reported by the provider.
+If the actual cost exceeds the remaining budget, the gateway consumes what's left, and the limit rejects new requests until it refills.
 If your model providers don't report cost information, the default estimate is used without adjustment.
 
 ```toml

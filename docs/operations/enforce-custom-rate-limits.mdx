@@ -64,6 +64,7 @@ The gateway makes a reasonably conservative estimate of token usage and later re
 
 For cost rate limits, the gateway estimates the cost of each request upfront using a configurable `default_cost` (defaults to $1.00).
 After the request completes, the gateway adjusts the consumed budget based on the actual cost reported by the provider.
+If the actual cost exceeds the remaining budget, the gateway consumes what's left, and the limit rejects new requests until it refills.
 If your model providers don't report cost information, the default estimate is used without adjustment.
 You should only use cost-based rate limiting if you've configured cost for the relevant model providers.
 

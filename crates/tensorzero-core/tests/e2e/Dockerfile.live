@@ -24,6 +24,8 @@ ENV CARGO_INCREMENTAL=0
 COPY --from=planner /app/crates/recipe.json /app/crates/recipe.json
 COPY --from=planner /app/crates/rust-toolchain.toml /app/crates/rust-toolchain.toml
 WORKDIR /app/crates
+# cargo-chef omits this path dependency because it is excluded from the workspace.
+COPY crates/vendor/durable/ vendor/durable/
 RUN cargo chef cook --tests --features e2e_tests --recipe-path recipe.json
 
 # Build tests

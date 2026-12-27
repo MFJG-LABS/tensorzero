@@ -32,9 +32,9 @@ never overwrite its tag or image tag.
   live-provider coverage is claimed without an authorized
   test-only-credential environment.
 
-Repo-side status on 2026-12-21: preconditions above are satisfied on
-`mfjg/main`; exact-source qualification, publish/provenance, and fleet-adoption
-gates remain open.
+Select the final commit on `mfjg/main` after all release changes land. Recheck
+the preconditions there. Private qualification, publication and adoption each
+need separate evidence.
 
 ## Version bump
 
@@ -53,7 +53,8 @@ Use the same file set as the `2026.6.0-mfjg.1` release commit (`793b40203`):
 
 ## Qualification gates
 
-1. `cargo fmt --check` and
+1. Run `bash ci/check-version-consistency.sh` and `bash ci/check-durable-deps.sh`
+   from the repository root. Run `cargo fmt --check` and
    `cargo clippy --all-targets --all-features -- -D warnings` from `crates/`.
 2. `cargo test-unit-fast`, with the #70 loopback concurrency test fix
    included; any failure is recorded as a real regression.
@@ -70,9 +71,11 @@ Use the same file set as the `2026.6.0-mfjg.1` release commit (`793b40203`):
 
 ## Publish and provenance
 
-- Dispatch `.github/workflows/publish-mfjg-gateway.yml` from the exact release
-  source on `mfjg/main` with `release_version=2026.6.0-mfjg.2` and
-  `qualification_reference=<private reference>`.
+- Dispatch `.github/workflows/publish-mfjg-gateway.yml` from `mfjg/main` with
+  `release_version=2026.6.0-mfjg.2`, `expected_source_sha=<full qualified commit>`
+  and `qualification_reference=<non-secret reference>`. The reviewer must
+  verify both inputs against the accepted private record. If the branch moved,
+  qualify the new source before dispatching again.
 - Approve the protected `mfjg-gateway-release` environment; capture the pushed
   digest from the run log/summary.
 - Create an annotated tag `2026.6.0-mfjg.2` at the exact source SHA and a
@@ -94,12 +97,13 @@ or dotfiles compose pins until:
 - the off-host image archive and SHA-256 receipt are confirmed;
 - the attended rollout and rollback procedure is scheduled.
 
-Until then, fleet templates and live compose remain on the existing upstream
-pin and digest, with an explicit deferral trigger recorded.
+Until then, retain each deployment's existing pin. Record the active digest
+and the rollback target separately for each deployment. The example template
+and a running gateway may use different releases.
 
 ## Rollback
 
-Retain the prior `mfjg/main` source SHA, tag `2026.6.0-mfjg.1`, and pinned
-image digest. Roll back by restoring the previous digest/template pin; if a
-stateful schema change ever accompanies a release, restore the ClickHouse
-backup per the operator backup note before changing the gateway image.
+Retain the prior source SHA, tag and pinned image digest. Roll back by
+restoring the recorded previous digest and template pin. If a stateful schema
+change ever accompanies a release, restore the ClickHouse backup per the
+operator backup note before changing the gateway image.

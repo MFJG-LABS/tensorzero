@@ -94,6 +94,10 @@ jobs:
         if: github.repository == 'tensorzero/tensorzero'
         run: ./ci/check-version-consistency.sh
 
+      - name: Check MFJG release metadata
+        if: github.repository == 'MFJG-LABS/tensorzero'
+        run: python3 ci/mfjg/check_release.py
+
       - name: Check vendored dependencies and container build order
         if: github.repository == 'MFJG-LABS/tensorzero'
         run: ./ci/check-durable-deps.sh

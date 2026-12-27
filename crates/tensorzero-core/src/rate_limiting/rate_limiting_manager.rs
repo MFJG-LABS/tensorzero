@@ -10,6 +10,7 @@
 //! which causes the gateway to reject requests. This prevents us sending expensive traffic
 //! to LLM providers when the rate limiting backend is down.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use tracing::Span;
@@ -23,8 +24,8 @@ use crate::db::rate_limiting::{ConsumeTicketsRequest, DisabledRateLimitQueries, 
 use crate::db::valkey::ValkeyConnectionInfo;
 use crate::error::{DelayedError, Error, ErrorDetails};
 
-/// How often to try to consume usage above the estimate while other requests change the balances.
-const MAX_OVERRUN_ATTEMPTS: usize = 10;
+/// Bound the number of atomic attempts before trying each remaining bucket once.
+const MAX_OVERRUN_BATCH_ATTEMPTS: usize = 10;
 
 /// Manager for rate limiting operations.
 ///
@@ -329,22 +330,70 @@ impl RateLimitingManager {
     /// so a bucket that cannot cover the whole amount gives what it has left. A single
     /// `consume_tickets` call would consume nothing from any bucket in that case.
     async fn consume_overrun(&self, mut requests: Vec<ConsumeTicketsRequest>) -> Result<(), Error> {
-        // More than two attempts are needed only if other requests take tickets in between.
-        for _ in 0..MAX_OVERRUN_ATTEMPTS {
-            let receipts = self.client.consume_tickets(&requests).await?;
-            if receipts.iter().all(|receipt| receipt.success) {
+        for _ in 0..MAX_OVERRUN_BATCH_ATTEMPTS {
+            if self.try_consume_overrun(&mut requests).await? {
                 return Ok(());
             }
-            for request in &mut requests {
-                if let Some(receipt) = receipts.iter().find(|r| r.key == request.key) {
-                    request.requested = request.requested.min(receipt.tickets_remaining);
-                }
+            requests.retain(|request| request.requested > 0);
+        }
+
+        // Every batch was denied without consuming anything. Try each bucket once,
+        // keeping the first error while still charging the other, independent keys.
+        let mut first_error = None;
+        for request in &mut requests {
+            let error = match self
+                .try_consume_overrun(std::slice::from_mut(request))
+                .await
+            {
+                Ok(true) => continue,
+                Ok(false) => Error::new(ErrorDetails::Inference {
+                    message: "Could not charge usage above the estimate because concurrent \
+                              requests kept changing the rate limit balance"
+                        .to_owned(),
+                }),
+                Err(error) => error,
+            };
+            first_error.get_or_insert(error);
+        }
+        first_error.map_or(Ok(()), Err)
+    }
+
+    /// Returns false only after a confirmed atomic denial, with each request capped
+    /// at its reported balance. Never replay a charge whose outcome is unknown.
+    async fn try_consume_overrun(
+        &self,
+        requests: &mut [ConsumeTicketsRequest],
+    ) -> Result<bool, Error> {
+        if requests.is_empty() {
+            return Ok(true);
+        }
+        let receipts = self.client.consume_tickets(requests).await?;
+        let invalid_receipts = || {
+            Error::new(ErrorDetails::Inference {
+                message: "Inconsistent receipts for usage above the rate limit estimate".to_owned(),
+            })
+        };
+        if receipts.len() != requests.len() {
+            return Err(invalid_receipts());
+        }
+        let success = receipts.iter().all(|receipt| receipt.success);
+        let mut by_key: HashMap<_, _> = receipts.iter().map(|r| (&r.key, r)).collect();
+        let mut reduced = false;
+        for request in &mut *requests {
+            let receipt = by_key.remove(&request.key).ok_or_else(invalid_receipts)?;
+            let expected = if success { request.requested } else { 0 };
+            if receipt.success != success || receipt.tickets_consumed != expected {
+                return Err(invalid_receipts());
+            }
+            if !success && request.requested > receipt.tickets_remaining {
+                request.requested = receipt.tickets_remaining;
+                reduced = true;
             }
         }
-        tracing::warn!(
-            "Could not consume the usage above the estimate after {MAX_OVERRUN_ATTEMPTS} attempts because other requests kept using the same rate limits"
-        );
-        Ok(())
+        if !success && !reduced {
+            return Err(invalid_receipts());
+        }
+        Ok(success || requests.iter().all(|request| request.requested == 0))
     }
 }
 
@@ -354,11 +403,11 @@ mod tests {
     use crate::db::postgres::PostgresConnectionInfo;
     use crate::db::{ConsumeTicketsReceipt, MockRateLimitQueries, ReturnTicketsReceipt};
     use crate::rate_limiting::{
-        EstimatedRateLimitResourceUsage, RateLimit, RateLimitInterval, RateLimitingConfigPriority,
-        RateLimitingConfigRule, RateLimitingConfigScopes,
+        ActiveRateLimitKey, EstimatedRateLimitResourceUsage, RateLimit, RateLimitInterval,
+        RateLimitingConfigPriority, RateLimitingConfigRule, RateLimitingConfigScopes,
     };
     use googletest::{expect_that, gtest, matchers::eq};
-    use std::collections::{BTreeMap, HashMap};
+    use std::collections::BTreeMap;
 
     fn make_token_limit(capacity: u64) -> Arc<RateLimit> {
         Arc::new(RateLimit {
@@ -687,23 +736,29 @@ mod tests {
     type Balances = Arc<std::sync::Mutex<BTreeMap<String, u64>>>;
 
     /// A client that keeps balances and follows the contract of `RateLimitQueries`: a call that
-    /// one bucket cannot cover consumes nothing from any bucket. After the first such call another
-    /// request takes `taken_in_between` tickets from each bucket.
-    fn create_mock_client_with_balances(
-        mut taken_in_between: u64,
-    ) -> (MockRateLimitQueries, Balances) {
+    /// one bucket cannot cover consumes nothing from any bucket. After each denial, simulate
+    /// a competing request taking tickets only from the bucket that fell short.
+    fn track_balances(
+        mock: &mut MockRateLimitQueries,
+        mut taken_in_between: impl Iterator<Item = u64> + Send + 'static,
+    ) -> Balances {
         let balances = Balances::default();
-        let mut mock = MockRateLimitQueries::new();
         let shared = balances.clone();
         mock.expect_consume_tickets().returning(move |requests| {
-            let mut balances = shared.lock().unwrap();
-            let success = requests
-                .iter()
-                .all(|r| r.requested <= *balances.entry(r.key.0.clone()).or_insert(r.capacity));
+            let mut balances = shared.lock().expect("lock balances");
+            // A denial in the first bucket must still produce receipts for all keys.
+            for request in requests {
+                balances
+                    .entry(request.key.0.clone())
+                    .or_insert(request.capacity);
+            }
+            let success = requests.iter().all(|r| r.requested <= balances[&r.key.0]);
+            // Postgres does not guarantee that receipts arrive in request order.
             let receipts: Vec<ConsumeTicketsReceipt> = requests
                 .iter()
+                .rev()
                 .map(|r| {
-                    let balance = balances.get_mut(&r.key.0).unwrap();
+                    let balance = balances.get_mut(&r.key.0).expect("bucket exists");
                     let consumed = if success { r.requested } else { 0 };
                     *balance -= consumed;
                     ConsumeTicketsReceipt {
@@ -714,9 +769,13 @@ mod tests {
                     }
                 })
                 .collect();
-            if !success {
-                let taken = std::mem::take(&mut taken_in_between);
-                balances.values_mut().for_each(|balance| *balance -= taken);
+            if !success && let Some(taken) = taken_in_between.next() {
+                for request in requests {
+                    let balance = balances.get_mut(&request.key.0).expect("bucket exists");
+                    if *balance < request.requested {
+                        *balance = balance.saturating_sub(taken);
+                    }
+                }
             }
             Box::pin(async move { Ok(receipts) })
         });
@@ -736,7 +795,7 @@ mod tests {
                 .collect();
             Box::pin(async move { Ok(receipts) })
         });
-        (mock, balances)
+        balances
     }
 
     /// Borrows 100 tokens and $1.00, reports the actual usage, and gives the balances that are
@@ -747,7 +806,20 @@ mod tests {
         nano_cost: Option<u64>,
         taken_in_between: u64,
     ) -> Vec<u64> {
-        let (mock, balances) = create_mock_client_with_balances(taken_in_between);
+        let (result, balances) =
+            settle_tickets(limits, tokens, nano_cost, std::iter::once(taken_in_between)).await;
+        result.expect("ticket adjustment should succeed");
+        balances
+    }
+
+    async fn settle_tickets(
+        limits: Vec<Arc<RateLimit>>,
+        tokens: u64,
+        nano_cost: Option<u64>,
+        taken_in_between: impl Iterator<Item = u64> + Send + 'static,
+    ) -> (Result<(), Error>, Vec<u64>) {
+        let mut mock = MockRateLimitQueries::new();
+        let balances = track_balances(&mut mock, taken_in_between);
         let config = Arc::new(RateLimitingConfig {
             rules: vec![RateLimitingConfigRule {
                 limits,
@@ -772,9 +844,9 @@ mod tests {
             model_inferences: 1,
             nano_cost,
         };
-        manager.return_tickets(borrows, actual_usage).await.unwrap();
+        let result = manager.return_tickets(borrows, actual_usage).await;
         let balances = balances.lock().unwrap();
-        balances.values().copied().collect()
+        (result, balances.values().copied().collect())
     }
 
     #[gtest]
@@ -807,6 +879,117 @@ mod tests {
         // Another request takes 5 of the 20 that are left before the second attempt.
         let balances = balances_after(vec![make_token_limit(120)], 150, None, 5).await;
         expect_that!(balances, eq(&vec![0]));
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_overrun_charges_both_buckets_after_repeated_denials() {
+        // Nine intervening requests leave 11 tokens when the tenth atomic attempt fails.
+        let limits = vec![make_token_limit(120), make_cost_limit(10_000_000_000)];
+        let (result, balances) =
+            settle_tickets(limits, 150, Some(3_000_000_000), [1; 9].into_iter()).await;
+        result.expect("the remaining tokens and the full cost overrun can be charged");
+        expect_that!(balances, eq(&vec![7_000_000_000, 0]));
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_overrun_reports_persistent_contention_but_charges_other_buckets() {
+        let limits = vec![make_token_limit(120), make_cost_limit(10_000_000_000)];
+        let (result, balances) =
+            settle_tickets(limits, 150, Some(3_000_000_000), std::iter::repeat(1)).await;
+        expect_that!(
+            result.is_err(),
+            eq(true),
+            "the token adjustment is unsettled"
+        );
+        expect_that!(
+            balances[0],
+            eq(7_000_000_000),
+            "cost should be charged once"
+        );
+    }
+
+    fn overrun_request(key: &str) -> ConsumeTicketsRequest {
+        ConsumeTicketsRequest {
+            key: ActiveRateLimitKey::new(key.to_owned()),
+            requested: 50,
+            capacity: 120,
+            refill_amount: 10,
+            refill_interval: RateLimitInterval::Minute,
+        }
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_overrun_charges_remaining_buckets_after_single_bucket_error() {
+        let mut mock = MockRateLimitQueries::new();
+        mock.expect_consume_tickets()
+            .withf(|requests| matches!(requests, [r] if r.key.0 == "a"))
+            .once()
+            .return_once(|_| {
+                Box::pin(async {
+                    Err(Error::new(ErrorDetails::PostgresConnection {
+                        message: "Lost connection while charging the first bucket".to_owned(),
+                    }))
+                })
+            });
+        let balances = track_balances(&mut mock, std::iter::repeat(1));
+        balances
+            .lock()
+            .expect("lock balances")
+            .insert("a".to_owned(), 20);
+        let manager = RateLimitingManager::new(Arc::default(), Arc::new(mock));
+        let error = manager
+            .consume_overrun(vec![overrun_request("a"), overrun_request("b")])
+            .await
+            .expect_err("the first bucket's charge is unconfirmed");
+        expect_that!(
+            matches!(error.get_details(), ErrorDetails::PostgresConnection { .. }),
+            eq(true)
+        );
+        let balances = balances.lock().expect("lock balances");
+        expect_that!(
+            balances["a"],
+            eq(10),
+            "the uncertain charge must not be replayed"
+        );
+        expect_that!(
+            balances["b"],
+            eq(70),
+            "the second bucket should be charged once"
+        );
+    }
+
+    #[gtest]
+    #[tokio::test]
+    async fn test_overrun_never_replays_an_ambiguous_charge() {
+        let receipt = |key: &str, success, tickets_consumed| ConsumeTicketsReceipt {
+            key: ActiveRateLimitKey::new(key.to_owned()),
+            success,
+            tickets_remaining: 20,
+            tickets_consumed,
+        };
+        for response in [
+            Ok(vec![]),
+            Ok(vec![receipt("a", false, 0), receipt("a", false, 0)]),
+            Ok(vec![receipt("a", false, 0), receipt("b", true, 50)]),
+            Ok(vec![receipt("a", false, 0), receipt("b", false, 10)]),
+            Ok(vec![receipt("a", true, 50), receipt("b", true, 10)]),
+            Err(Error::new(ErrorDetails::PostgresConnection {
+                message: "Lost connection while consuming tickets".to_owned(),
+            })),
+        ] {
+            let mut mock = MockRateLimitQueries::new();
+            mock.expect_consume_tickets()
+                .once()
+                .return_once(move |_| Box::pin(async move { response }));
+            let manager = RateLimitingManager::new(Arc::default(), Arc::new(mock));
+            let result = manager
+                .consume_overrun(vec![overrun_request("a"), overrun_request("b")])
+                .await;
+            expect_that!(result.is_err(), eq(true), "the charge was not confirmed");
+        }
     }
 
     #[tokio::test]

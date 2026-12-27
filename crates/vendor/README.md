@@ -2,8 +2,10 @@
 
 This directory mirrors dependencies whose upstream repositories live in
 archived or unmaintained organizations, so this fork does not depend on their
-availability. It sits under `crates/` so existing container build stages that
-copy `crates/` include it automatically.
+availability. A full copy of `crates/` includes these dependencies. Builders
+that run `cargo chef cook` on the workspace must also copy excluded path
+dependencies into the builder before that step. The recipe only contains
+workspace members.
 
 ## durable
 

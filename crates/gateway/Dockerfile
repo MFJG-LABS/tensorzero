@@ -22,6 +22,8 @@ RUN apt-get update && apt-get install -y clang libc++-dev && rm -rf /var/lib/apt
 COPY --from=planner /app/crates/recipe.json /tensorzero/crates/recipe.json
 COPY crates/rust-toolchain.toml /tensorzero/crates/rust-toolchain.toml
 WORKDIR /tensorzero/crates
+# cargo-chef omits this path dependency because it is excluded from the workspace.
+COPY crates/vendor/durable/ vendor/durable/
 RUN cargo chef cook --profile ${PROFILE} -p gateway ${CARGO_BUILD_FLAGS}
 COPY crates/ /tensorzero/crates/
 RUN cargo build --profile ${PROFILE} -p gateway ${CARGO_BUILD_FLAGS}

@@ -25,6 +25,27 @@ else
     echo "✓ workspace durable dependency points at vendor/durable"
 fi
 
+for file in src/lib.rs LICENSE NOTICE; do
+    if [ ! -s "crates/vendor/durable/$file" ]; then
+        echo "❌ ERROR: missing or empty crates/vendor/durable/$file"
+        FOUND_ISSUES=1
+    fi
+done
+
+# The full workspace recipe excludes durable. The builder needs the path
+# dependency before cook, even though the full source is copied afterwards.
+for dockerfile in crates/gateway/Dockerfile crates/tensorzero-core/tests/e2e/Dockerfile.live; do
+    if ! awk '
+        $1 == "FROM" { copied = 0 }
+        $1 == "COPY" && $2 == "crates/vendor/durable/" && $3 == "vendor/durable/" { copied = 1 }
+        /^RUN cargo chef cook / { seen = 1; if (!copied) missing = 1 }
+        END { exit (!seen || missing) }
+    ' "$dockerfile"; then
+        echo "❌ ERROR: $dockerfile must copy crates/vendor/durable/ to vendor/durable/ before cargo chef cook"
+        FOUND_ISSUES=1
+    fi
+done
+
 while IFS= read -r lock; do
     [ -n "$lock" ] || continue
     if grep -q -E 'github\.com/tensorzero/(durable|tensorzero)' "$lock"; then

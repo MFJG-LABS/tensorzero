@@ -55,9 +55,9 @@ mounts production data. Cleanup is limited to the container/network IDs it
 created; `cleanup.json` records whether removal succeeded. A synthetic request
 cannot reach a cloud provider from that network.
 
-Receipts record both image identities with their architecture and OS plus
-the Docker daemon version, so the parity comparison is machine-checkable on
-any carrier.
+The local wrapper records the gateway identity, architecture, OS and labels
+in `image.txt`. Retain the pinned provider identity and Docker daemon version
+alongside these receipts when comparing runs.
 
 The gate exercises chat and SSE streaming for all seven functions, ordered
 fallbacks through each routing slot, usage, a tool call, JSON output, and
@@ -106,7 +106,10 @@ a release. Before publishing a release, update the workspace/package versions
 consistently to `2026.6.0-mfjg.N`, run the upstream required Rust checks and
 the synthetic gate on the exact revision, and review the final diff. Publish
 to `ghcr.io/mfjg-labs/tensorzero-gateway`; deployment must use its registry
-digest. Never overwrite or publish under upstream TensorZero tags. Retain the
+digest. Supply the full qualified commit as `expected_source_sha` at dispatch.
+The workflow compares it with the dispatch and checkout. The reviewer must
+verify the reference and SHA against the accepted private qualification.
+Never overwrite or publish under upstream TensorZero tags. Retain the
 digest-pinned base-image identities in release provenance.
 
 Keep existing ClickHouse `ModelInference` history intact. A gateway rebuild

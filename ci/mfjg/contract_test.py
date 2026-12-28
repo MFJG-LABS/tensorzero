@@ -55,6 +55,45 @@ def attempts_since(before):
     return get("http://provider:8080/attempts")[before:]
 
 
+def stream_chunks(raw):
+    """Read the gateway's data events, ignoring SSE keep-alive comments."""
+    events = []
+    data = []
+    for line in raw.splitlines():
+        if line.startswith(":"):
+            continue
+        if line.startswith("data:"):
+            data.append(line[5:].removeprefix(" "))
+        elif not line:
+            if data:
+                events.append("\n".join(data))
+                data.clear()
+        else:
+            raise AssertionError("unexpected SSE field")
+    if data or len(events) < 2 or events[-1] != "[DONE]":
+        raise AssertionError("expected stream evidence followed by a complete [DONE] event")
+    try:
+        chunks = [json.loads(event) for event in events[:-1]]
+    except ValueError as error:
+        raise AssertionError("invalid SSE payload before [DONE]") from error
+    if not all(isinstance(chunk, dict) for chunk in chunks):
+        raise AssertionError("expected JSON objects in stream")
+    return chunks
+
+
+def check_exhausted_stream(status, raw):
+    # Before streaming starts, the gateway can return an ordinary HTTP error.
+    if 400 <= status < 600:
+        return
+    if status != 200:
+        raise AssertionError(f"unexpected exhausted stream status: {status}")
+    for chunk in stream_chunks(raw):
+        error = chunk.get("error")
+        message = error.get("message") if isinstance(error, dict) else None
+        if not isinstance(message, str) or not message.strip() or "choices" in chunk:
+            raise AssertionError("expected only OpenAI error events on an exhausted stream")
+
+
 def request(function, **extra):
     before = len(get("http://provider:8080/attempts"))
     status, raw = send(function, **extra)
@@ -80,9 +119,9 @@ def run():
         assert all(plain["usage"].get(key) == value for key, value in USAGE.items()), plain
         checks.append(f"{function}:chat:fallback:usage")
         raw = request(function, stream=True, stream_options={"include_usage": True})
-        events = [line[6:] for line in raw.splitlines() if line.startswith("data: ")]
-        assert events[-1] == "[DONE]", events
-        chunks = [json.loads(event) for event in events[:-1]]
+        chunks = stream_chunks(raw)
+        if any("error" in chunk for chunk in chunks):
+            raise AssertionError(f"unexpected error in successful stream for {function}")
         text = "".join(
             choice["delta"].get("content", "") or "" for chunk in chunks for choice in chunk.get("choices", [])
         )
@@ -133,7 +172,7 @@ def run():
     checks.append("exhausted:chat:terminal_reason")
     before = len(get("http://provider:8080/attempts"))
     status, raw = send("exhausted", stream=True, stream_options={"include_usage": True})
-    assert 400 <= status < 600 or "synthetic-ok" not in raw, f"exhausted stream succeeded: {status}"
+    check_exhausted_stream(status, raw)
     seen = attempts_since(before)
     assert seen == expected, f"exhausted stream attempts: {seen!r} != {expected!r}"
     checks.append("exhausted:stream:terminal_reason")

@@ -8,7 +8,9 @@ The [`2026.6.0-mfjg.2` release](https://github.com/MFJG-LABS/tensorzero/releases
 uses the annotated tag at `16a1966af68c29258d728bdfeaf387ad8b4b3a68` on `mfjg/main`.
 The published OCI index for the Linux ARM64 gateway is
 `ghcr.io/mfjg-labs/tensorzero-gateway@sha256:96428822850d9f7c2e73a1aa721f2f03779c92ae4002b1f6f29f141938c8413b`.
-Preserve this tag and image. Any successor needs a new version, fresh
+The [maintenance log](MAINTENANCE-LOG.md#2026-12-27-utc) links the publication
+run to the image tag and digest. Preserve this tag and image.
+Any successor needs a new version, fresh
 exact-source qualification and separate publication approval.
 
 ## Purpose

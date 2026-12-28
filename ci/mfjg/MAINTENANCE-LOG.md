@@ -150,16 +150,18 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
 
 ## 2026-12-27 (UTC)
 
-- The “Known open items” section above records the 2026-12-21 snapshot.
-  Recheck dependency alerts on `mfjg/main` and confirm worker admission
-  for each new qualification.
+- This entry supersedes the release status in “Known open items” above,
+  which records the 2026-12-21 snapshot. Recheck dependency alerts on
+  `mfjg/main`. Each future release needs its own worker admission and
+  [exact-source qualification](README.md#build-and-release-boundary).
 - Merged #87 (vendored gateway build and release input checks) and #86
-  (rate limiting when actual usage exceeds the estimate). Draft #84 remains
-  supplemental and is outside this release.
+  (rate limiting when actual usage exceeds the estimate). The supplemental
+  routing tests in #84 are outside this release.
 - Published [`2026.6.0-mfjg.2`](https://github.com/MFJG-LABS/tensorzero/releases/tag/2026.6.0-mfjg.2)
-  after exact-source synthetic qualification. The annotated tag points to
-  `16a1966af68c29258d728bdfeaf387ad8b4b3a68` on `mfjg/main`. The published
-  OCI index digest is
+  for Linux ARM64 after exact-source synthetic qualification. The annotated
+  tag points to `16a1966af68c29258d728bdfeaf387ad8b4b3a68` on `mfjg/main`.
+- [Publish run 52058866277](https://github.com/MFJG-LABS/tensorzero/actions/runs/52058866277)
+  pushed `ghcr.io/mfjg-labs/tensorzero-gateway:2026.6.0-mfjg.2` at OCI index digest
   `sha256:96428822850d9f7c2e73a1aa721f2f03779c92ae4002b1f6f29f141938c8413b`.
 - Live-provider testing remains pending. Deployment is on hold. Keep existing
   pins until the [adoption gates](RELEASE-PLAN-2026.6.0-mfjg.2.md#fleet-adoption)

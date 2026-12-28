@@ -1,26 +1,35 @@
-# Synthetic current-width gateway comparison
+# Synthetic gateway routing profiles
 
-This optional suite complements the historical `qualify-gateway.sh` gate.
-It uses eight synthetic chat functions and 17 ordered provider positions.
-The original baseline and its release requirements stay intact. Treat this
-matrix as a reviewed shape snapshot. Reconcile it with current routing
-widths before using it for a new candidate.
+This optional comparison supplements the 18 required checks in
+`qualify-gateway.sh`. Each profile models eight functions using isolated
+synthetic chat providers. Review the widths against the intended routing
+shape before each new comparison.
 
-| Functions | Positions per function |
-| --- | ---: |
-| mechanical, mechanical-batch, integration, bigread, classifier | 2 |
-| judgment, deep | 3 |
-| compression | 1 |
+| Functions | `current` (default) | `historical` |
+| --- | ---: | ---: |
+| mechanical, mechanical-batch, integration, classifier | 2 each | 2 each |
+| bigread | 1 | 2 |
+| judgment, deep | 3 each | 3 each |
+| compression | 1 | 1 |
+| First-success cases | 16 | 17 |
+| Total cases | 40 | 41 |
+
+The current `bigread` function has one gateway position. Downstream
+fallback is outside this fixture's scope. Use `--profile historical` to
+retain the second position and its `bigread:first_success_2` case.
+Exhaustion and lost-reply handling also follow the selected width.
 
 ## What gets exercised
 
-- **17 first-success cases.** Earlier positions return 503. The client checks
+- **One first-success case per position.** Earlier positions return 503. The client checks
   the winning model marker, usage, stop reason and exact request order.
 - **Eight exhaustion cases.** Every position returns 503. The gateway must
   return a terminal error after trying every position exactly once.
 - **Eight lost replies.** The first provider records acceptance and closes
-  before sending an HTTP status. The probe allows a terminal error or a
-  success at the next position. Both outcomes retain `unknown_effect`.
+  before sending an HTTP status. A single-position route must return a
+  terminal error. A wider route can also succeed at the next position.
+  Repeating the first position fails validation. Both terminal errors and
+  recoveries retain `unknown_effect`.
   A successful fallback cannot settle the first request.
 - **Eight stream cancellations.** The client reads the first content delta
   and closes the transport. A separate fixture signal then releases the
@@ -35,10 +44,13 @@ through its final snapshot. The scope ends at that snapshot.
 
 ## Rehearsal
 
-Run the standard Python 3.11+ tests. The test adapter independently routes
-HTTP requests from generated TOML using loopback-only ephemeral ports.
+Run the standard Python 3.11+ tests. The test adapter exercises both
+profiles from generated TOML on loopback-only ephemeral ports. Inspect
+either synthetic configuration without starting a gateway.
 
 ```sh
+python3 -B ci/mfjg/current_parity.py --config
+python3 -B ci/mfjg/current_parity.py --profile historical --config
 python3 -B -m unittest discover -s ci/mfjg -p 'test_*.py'
 uvx ruff@0.14.0 check --extend-select I ci/mfjg
 uvx ruff@0.14.0 format --check ci/mfjg
@@ -52,7 +64,7 @@ disables usage analytics and database observability. Exit status and the
 new JSON file carry the result. Gateway logs may also appear on stdout.
 
 ```sh
-uv run --no-project --with tensorzero==2026.6.0 python -B ci/mfjg/rehearse_current.py /new/upstream.json
+uv run --no-project --with tensorzero==2026.6.0 python -B ci/mfjg/rehearse_current.py --profile current /new/upstream.json
 ```
 
 The rehearsal result is marked `image_qualification: false`. Neither local
@@ -62,13 +74,20 @@ exercise qualifies a container image.
 
 Use an admitted disposable Docker test host. Prepare the two immutable
 gateway references and the pinned Python fixture image separately.
-Run each command with a distinct new output directory outside the repo.
+Use new output directories outside the repo for each image and profile.
+Select the same profile for both images and for comparison.
 
 ```sh
-bash ci/mfjg/qualify-current.sh "$BASELINE_IMAGE" "$BASELINE_OUTPUT"
-bash ci/mfjg/qualify-current.sh "$CANDIDATE_IMAGE" "$CANDIDATE_OUTPUT"
-python3 -B ci/mfjg/current_parity.py --compare "$BASELINE_OUTPUT" "$CANDIDATE_OUTPUT"
+profile=current  # or historical
+bash ci/mfjg/qualify-current.sh --profile "$profile" "$BASELINE_IMAGE" "$BASELINE_OUTPUT"
+bash ci/mfjg/qualify-current.sh --profile "$profile" "$CANDIDATE_IMAGE" "$CANDIDATE_OUTPUT"
+python3 -B ci/mfjg/current_parity.py --profile "$profile" --compare "$BASELINE_OUTPUT" "$CANDIDATE_OUTPUT"
 ```
+
+The v2 receipt names the profile. The suite digest binds that profile,
+the generated TOML and both Python sources. The comparator rejects mixed
+profiles and earlier v1 receipts. Preserve v1 evidence with the original
+harness for replay. Run both images afresh for a v2 comparison.
 
 The wrapper uses an internal network, no published ports, no image pulls,
 no operator credentials and three disposable resource-bounded containers.

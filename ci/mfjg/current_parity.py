@@ -1,4 +1,4 @@
-"""Exercise current routing widths on one isolated gateway. No provider keys."""
+"""Exercise a synthetic routing profile on one isolated gateway. No provider keys."""
 
 import argparse
 import hashlib
@@ -8,9 +8,9 @@ import time
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
-from current_fixture import CANCEL, LOST, USAGE, WIDTHS, Fixture, cases, config, model
+from current_fixture import CANCEL, LOST, PROFILES, USAGE, Fixture, cases, config, model
 
-SCHEMA = "mfjg.current-gateway-probe.v1"
+SCHEMA = "mfjg.current-gateway-probe.v2"
 HERE = Path(__file__).resolve().parent
 GATEWAY = ("gateway", 3000)
 PROVIDER = ("provider", 8080)
@@ -83,23 +83,24 @@ def send(address, name, action):
         conn.close()
 
 
-def trace(provider):
+def trace(provider, profile):
     snapshot = json.loads(get(provider, "/trace"))
+    require(snapshot.get("profile") == profile, "provider profile mismatch")
     require(snapshot["invalid"] == 0, "invalid request reached provider")
     return snapshot["events"]
 
 
-def wait_events(provider, seen):
+def wait_events(provider, seen, profile):
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
-        events = trace(provider)[len(seen) :]
+        events = trace(provider, profile)[len(seen) :]
         if events and all(x["outcome"] != "running" for x in events):
             return events
         time.sleep(0.02)
     raise TimeoutError("incomplete provider evidence")
 
 
-def classify(name, action, status, token, events):
+def classify(name, action, status, token, events, profile):
     case = f"{name}:{action}"
     require(type(status) is int and (status == 200 or 400 <= status < 600), f"{case} invalid status")
     require(all(e["case"] == case and type(e["slot"]) is int for e in events), f"{case} mixed evidence")
@@ -112,14 +113,14 @@ def classify(name, action, status, token, events):
     if action == LOST:
         # Even a successful fallback cannot prove the first request had no effect.
         if status == 200:
-            require(WIDTHS[name] > 1 and token == model(name, 2), f"{case} invalid recovery")
+            require(PROFILES[profile][name] > 1 and token == model(name, 2), f"{case} invalid recovery")
             require(outcomes == ["accepted_without_reply", "ok"], f"{case} missing lost reply")
         else:
             require(outcomes == ["accepted_without_reply"] and token is None, f"{case} invalid failure")
         return "unknown_effect"
     if action == "all_fail":
         require(status >= 400 and token is None, f"{case} missing terminal error")
-        require(outcomes == ["unavailable"] * WIDTHS[name], f"{case} incomplete exhaustion")
+        require(outcomes == ["unavailable"] * PROFILES[profile][name], f"{case} incomplete exhaustion")
         return "exhausted"
     winner = int(action.rsplit("_", 1)[1])
     require(status == 200 and token == model(name, winner), f"{case} wrong winner")
@@ -127,47 +128,59 @@ def classify(name, action, status, token, events):
     return "success"
 
 
-def digest():
-    sources = [config().encode(), Path(__file__).read_bytes(), (HERE / "current_fixture.py").read_bytes()]
+def digest(profile):
+    sources = [
+        profile.encode(),
+        config(profile).encode(),
+        Path(__file__).read_bytes(),
+        (HERE / "current_fixture.py").read_bytes(),
+    ]
     return hashlib.sha256(b"\0".join(sources)).hexdigest()
 
 
-def probe(gateway=GATEWAY, provider=PROVIDER, *, embedded=False):
+def probe(gateway=GATEWAY, provider=PROVIDER, *, profile="current", embedded=False):
     ready(provider)
     if not embedded:
         ready(gateway)
-    require(not trace(provider), "provider must start clean")
+    require(not trace(provider, profile), "provider must start clean")
     seen = []
     rows = []
-    for name, action in cases():
+    for name, action in cases(profile):
         status, token = send(gateway, name, action)
         if action == CANCEL:
             get(provider, "/client-closed/" + name, "POST")
-        events = wait_events(provider, seen)
-        result = classify(name, action, status, token, events)
+        events = wait_events(provider, seen, profile)
+        result = classify(name, action, status, token, events, profile)
         rows.append({"case": f"{name}:{action}", "status": status, "token": token, "events": events, "result": result})
         seen.extend(events)
-    require(trace(provider) == seen, "unexpected or late provider traffic")
-    return {"schema": SCHEMA, "suite_sha256": digest(), "checks": rows, "provider_requests": len(seen)}
+    require(trace(provider, profile) == seen, "unexpected or late provider traffic")
+    return {
+        "schema": SCHEMA,
+        "profile": profile,
+        "suite_sha256": digest(profile),
+        "checks": rows,
+        "provider_requests": len(seen),
+    }
 
 
-def validate(data):
-    require(data["schema"] == SCHEMA and data["suite_sha256"] == digest(), "incompatible harness")
+def validate(data, profile="current"):
+    require(data.get("profile") == profile, "receipt profile mismatch")
+    require(data["schema"] == SCHEMA and data["suite_sha256"] == digest(profile), "incompatible harness")
     total = 0
-    for row, (name, action) in zip(data["checks"], cases(), strict=True):
+    for row, (name, action) in zip(data["checks"], cases(profile), strict=True):
         require(row["case"] == f"{name}:{action}", "case order or identity changed")
-        result = classify(name, action, row["status"], row["token"], row["events"])
+        result = classify(name, action, row["status"], row["token"], row["events"], profile)
         require(result == row["result"], "trace and verdict disagree")
         total += len(row["events"])
     require(total == data["provider_requests"], "provider count mismatch")
 
 
-def load(directory):
+def load(directory, profile):
     data = json.loads((directory / "current.json").read_text())
-    validate(data)
+    validate(data, profile)
     cleanup = json.loads((directory / "cleanup.json").read_text())
     require(cleanup["test_exit_status"] == 0 and cleanup["cleanup_complete"] is True, "run or cleanup failed")
-    require((directory / "tensorzero.toml").read_text() == config(), "config mismatch")
+    require((directory / "tensorzero.toml").read_text() == config(profile), "config mismatch")
     images = json.loads((directory / "images.json").read_text())
     for kind in ("gateway", "provider"):
         image = images[kind]
@@ -183,25 +196,27 @@ def load(directory):
     return data, images
 
 
-def compare(a, b):
-    left, x = load(a)
-    right, y = load(b)
+def compare(a, b, profile="current"):
+    left, x = load(a, profile)
+    right, y = load(b, profile)
     require(x["gateway"]["id"] != y["gateway"]["id"], "comparison needs two distinct images")
     require(x["provider"] == y["provider"], "fixture image mismatch")
     for key in ("arch", "os"):
         require(x["gateway"][key] == y["gateway"][key], f"gateway {key} mismatch")
     diff = [r["case"] for r, s in zip(left["checks"], right["checks"], strict=True) if r != s]
     return {
+        "profile": profile,
         "equal": not diff,
         "differences": diff,
         "gateway_ids": [x["gateway"]["id"], y["gateway"]["id"]],
         "checks": len(left["checks"]),
-        "unknown_effects_per_run": len(WIDTHS),
+        "unknown_effects_per_run": len(PROFILES[profile]),
     }
 
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--profile", choices=PROFILES, default="current")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--config", action="store_true")
     group.add_argument("--provider", action="store_true")
@@ -210,16 +225,16 @@ def main():
     group.add_argument("--compare", type=Path, nargs=2, metavar=("LEFT", "RIGHT"))
     args = parser.parse_args()
     if args.config:
-        print(config(), end="")
+        print(config(args.profile), end="")
     elif args.provider:
-        with Fixture(("0.0.0.0", 8080)) as server:
+        with Fixture(("0.0.0.0", 8080), args.profile) as server:
             server.serve_forever()
     elif args.probe:
-        print(json.dumps(probe(), sort_keys=True))
+        print(json.dumps(probe(profile=args.profile), sort_keys=True))
     elif args.validate:
-        validate(json.loads(args.validate.read_text()))
+        validate(json.loads(args.validate.read_text()), args.profile)
     else:
-        report = compare(*args.compare)
+        report = compare(*args.compare, profile=args.profile)
         print(json.dumps(report, sort_keys=True))
         if not report["equal"]:
             raise SystemExit(1)

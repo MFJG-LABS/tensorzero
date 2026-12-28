@@ -2,8 +2,16 @@
 # Uses only disposable containers on an internal network. No host ports or keys.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+profile=current
+if [[ "${1:-}" == --profile ]]; then
+  profile="${2:-}"
+  case "$profile" in
+    current|historical) shift 2 ;;
+    *) echo 'Expected --profile current or historical.' >&2; exit 2 ;;
+  esac
+fi
 if [[ $# != 2 ]]; then
-  echo 'Usage: qualify-current.sh IMMUTABLE_IMAGE NEW_RECEIPT_DIRECTORY' >&2
+  echo 'Usage: qualify-current.sh [--profile current|historical] IMMUTABLE_IMAGE NEW_RECEIPT_DIRECTORY' >&2
   exit 2
 fi
 image="$1"
@@ -53,7 +61,7 @@ PY
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 -B "$here/current_parity.py" --config >"$receipt/tensorzero.toml"
+python3 -B "$here/current_parity.py" --profile "$profile" --config >"$receipt/tensorzero.toml"
 python3 - "$image" "$provider_image" >"$receipt/images.json" <<'PY'
 import json, subprocess, sys
 
@@ -75,16 +83,16 @@ scripts=(--mount "type=bind,source=$here/current_parity.py,target=/work/current_
 provider="$(docker create "${common[@]}" --name "$prefix-provider" --network-alias provider \
   --memory 128m --cpus 0.25 --user 65534:65534 \
   "${scripts[@]}" \
-  "$provider_image" python3 -B /work/current_parity.py --provider)"
+  "$provider_image" python3 -B /work/current_parity.py --profile "$profile" --provider)"
 gateway="$(docker create "${common[@]}" --name "$prefix-gateway" --network-alias gateway \
   --env TENSORZERO_DISABLE_PSEUDONYMOUS_USAGE_ANALYTICS=1 --memory 1g --cpus 1 --tmpfs /tmp:rw,noexec,nosuid,size=64m \
   --mount "type=bind,source=$receipt/tensorzero.toml,target=/app/config/tensorzero.toml,readonly" \
   "$image" --config-file /app/config/tensorzero.toml)"
 client="$(docker create "${common[@]}" --name "$prefix-client" --memory 128m --cpus 0.25 \
   --user 65534:65534 "${scripts[@]}" \
-  "$provider_image" python3 -B /work/current_parity.py --probe)"
+  "$provider_image" python3 -B /work/current_parity.py --profile "$profile" --probe)"
 docker start "$provider" "$gateway" >/dev/null
 docker start --attach "$client" >"$receipt/current.json" 2>"$receipt/probe.log"
 status="$(docker inspect "$client" --format '{{.State.ExitCode}}')"
 [[ "$status" == 0 ]]
-python3 -B "$here/current_parity.py" --validate "$receipt/current.json"
+python3 -B "$here/current_parity.py" --profile "$profile" --validate "$receipt/current.json"

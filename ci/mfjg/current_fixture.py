@@ -1,4 +1,4 @@
-"""Isolated test data for the separate current-width TensorZero suite."""
+"""Isolated synthetic routing profiles for the optional TensorZero suite."""
 
 import json
 import threading
@@ -6,7 +6,8 @@ import time
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-WIDTHS = {
+# Keep the original matrix fixed. Apply reviewed routing changes only to current.
+HISTORICAL_WIDTHS = {
     "mechanical": 2,
     "mechanical-batch": 2,
     "integration": 2,
@@ -16,13 +17,17 @@ WIDTHS = {
     "classifier": 2,
     "compression": 1,
 }
+PROFILES = {
+    "current": {**HISTORICAL_WIDTHS, "bigread": 1},
+    "historical": HISTORICAL_WIDTHS,
+}
 USAGE = {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}
 LOST = "response_lost_after_accept"
 CANCEL = "cancel_after_first_token"
 
 
-def cases():
-    for name, count in WIDTHS.items():
+def cases(profile="current"):
+    for name, count in PROFILES[profile].items():
         for i in range(1, count + 1):
             yield name, f"first_success_{i}"
         for scenario in ("all_fail", LOST, CANCEL):
@@ -33,9 +38,9 @@ def model(name, slot):
     return f"{name}-slot-{slot}"
 
 
-def config():
+def config(profile="current"):
     lines = ["[gateway]", 'bind_address = "0.0.0.0:3000"', "[gateway.observability]", "enabled = false"]
-    for name, width in WIDTHS.items():
+    for name, width in PROFILES[profile].items():
         slots = [f"p{i}" for i in range(1, width + 1)]
         lines += [f'[models."tier-{name}"]', f"routing = {json.dumps(slots)}"]
         for i, slot in enumerate(slots, 1):
@@ -71,23 +76,24 @@ def serve(server):
 class Fixture(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address):
+    def __init__(self, address, profile="current"):
         super().__init__(address, Handler)
+        self.profile = profile
         self.lock = threading.Lock()
         self.events = []
         self.invalid = 0
-        self.released = {name: threading.Event() for name in WIDTHS}
+        self.released = {name: threading.Event() for name in PROFILES[profile]}
 
 
-def decode(body):
+def decode(body, profile):
     # TensorZero can encode the user message as a string or a list of text parts.
     content = body["messages"][-1]["content"]
     if isinstance(content, list) and len(content) == 1:
         content = content[0]["text"]
     name, action = content.split(":")
-    if (name, action) not in cases():
+    if (name, action) not in cases(profile):
         raise ValueError("unknown case")
-    slots = [model(name, i) for i in range(1, WIDTHS[name] + 1)]
+    slots = [model(name, i) for i in range(1, PROFILES[profile][name] + 1)]
     slot = slots.index(body["model"]) + 1
     if body.get("stream", False) is not (action == CANCEL):
         raise ValueError("unexpected stream mode")
@@ -109,7 +115,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/trace":
             with self.server.lock:
-                snapshot = {"invalid": self.server.invalid, "events": [dict(x) for x in self.server.events]}
+                snapshot = {
+                    "profile": self.server.profile,
+                    "invalid": self.server.invalid,
+                    "events": [dict(x) for x in self.server.events],
+                }
             self.reply(200, snapshot)
         elif self.path == "/health":
             self.reply(200, {"ok": True})
@@ -139,7 +149,7 @@ class Handler(BaseHTTPRequestHandler):
             size = int(self.headers.get("Content-Length", "0"))
             if self.path != "/v1/chat/completions" or not 0 < size <= 131072:
                 raise ValueError("invalid request")
-            name, action, slot = decode(json.loads(self.rfile.read(size)))
+            name, action, slot = decode(json.loads(self.rfile.read(size)), self.server.profile)
         except (KeyError, ValueError, IndexError, AttributeError, TypeError, TimeoutError):
             with self.server.lock:
                 self.server.invalid += 1

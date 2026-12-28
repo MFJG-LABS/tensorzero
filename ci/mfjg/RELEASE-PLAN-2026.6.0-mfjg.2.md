@@ -1,8 +1,11 @@
 # TensorZero maintenance release plan — 2026.6.0-mfjg.2
 
-Status: preparation checklist; repo-side version bump landed in #78 and the
-baseline checks pass. Not a release. Do not tag, publish, or change fleet pins
-until every gate is satisfied.
+[`2026.6.0-mfjg.2`](https://github.com/MFJG-LABS/tensorzero/releases/tag/2026.6.0-mfjg.2)
+was published on 2026-12-27. The [maintenance log](MAINTENANCE-LOG.md#2026-12-27)
+records the tagged source, publish run and registry digest. The preparation
+and publication steps below are historical. Do not repeat them or overwrite
+the tag or image. Keep existing pins until the
+[fleet adoption gate](#fleet-adoption-gate-separate-decision) is satisfied.
 
 ## Purpose
 

@@ -126,14 +126,23 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   Dependabot re-evaluated the default branch and closed both alerts; 0 open
   alerts remain on `mfjg/main`.
 
+## 2026-12-27
+
+- Published [`2026.6.0-mfjg.2`](https://github.com/MFJG-LABS/tensorzero/releases/tag/2026.6.0-mfjg.2)
+  for Linux ARM64. The annotated tag points to
+  `16a1966af68c29258d728bdfeaf387ad8b4b3a68` on `mfjg/main`.
+- [Publish run 52058866277](https://github.com/MFJG-LABS/tensorzero/actions/runs/52058866277)
+  pushed `ghcr.io/mfjg-labs/tensorzero-gateway:2026.6.0-mfjg.2` at registry
+  digest `sha256:96428822850d9f7c2e73a1aa721f2f03779c92ae4002b1f6f29f141938c8413b`.
+- The release notes describe synthetic qualification only. Live providers
+  were outside its scope.
+
 ## Known open items
 
 - Full E2E/UI suites remain blocked by upstream fixture bucket access
   (HTTP 401 on the public R2 fixtures); seeded-database test results await
   restored access or an authorized snapshot.
-- The private exact-source qualification carrier cannot run until a clean
-  one-job Linux ARM64 worker is admitted per `docs/tensorzero-qualification.md`
-  in the private runners repository.
+- Future releases require their own [exact-source qualification](README.md#build-and-release-boundary).
 - Live-provider testing requires an authorized environment with test-only
   credentials; no real-provider coverage is claimed by this log.
 - `tensorzero-http tests::test_concurrent_requests_helper`: the macOS loopback
@@ -142,8 +151,6 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
 - No open Dependabot alerts remain on `mfjg/main` as of 2026-12-21: #81
   merged (`46d0d6b4e`) and Dependabot re-evaluated the default branch. `main`
   is the frozen upstream mirror; no default-branch reset is pending.
-- TensorZero release adoption blockers remain outside this log: authenticated
-  GHCR pull/visibility verification, live-provider testing, ClickHouse
-  backup/rollback note, and the off-host image archive plus SHA-256 receipt.
-  `2026.6.0-mfjg.2` is not tagged or published; follow the preconditions in
-  `ci/mfjg/RELEASE-PLAN-2026.6.0-mfjg.2.md`.
+- Fleet adoption remains a separate decision. Retain existing deployment pins
+  until the [adoption gate](RELEASE-PLAN-2026.6.0-mfjg.2.md#fleet-adoption-gate-separate-decision)
+  is satisfied.

@@ -1,6 +1,7 @@
 """Rehearsal only. The loopback adapter is not a TensorZero gateway."""
 
 import copy
+import io
 import json
 import shutil
 import subprocess
@@ -96,6 +97,57 @@ def write_run(directory, receipt, image_number):
         "container_ids": [f"{image_number * 3 + slot:064x}" for slot in (1, 2, 3)],
     }
     (directory / "cleanup.json").write_text(json.dumps(cleanup))
+
+
+class FirstTokenTest(unittest.TestCase):
+    choice = {"index": 0, "delta": {"content": "bigread-slot-1"}}
+
+    class Stream(io.BytesIO):
+        def getheader(self, name, default):
+            return "text/event-stream; charset=utf-8" if name == "Content-Type" else default
+
+    @staticmethod
+    def event(**chunk):
+        return b"data: " + json.dumps(chunk).encode() + b"\n\n"
+
+    def test_rejects_non_sse_media_type(self):
+        response = self.Stream(self.event(choices=[self.choice]))
+        with (
+            patch.object(response, "getheader", return_value="text/event-stream-invalid"),
+            self.assertRaises(ValueError),
+        ):
+            parity.first_token(response)
+
+    def test_stops_at_first_complete_content_event(self):
+        prelude = self.event(choices=[{"index": 0, "delta": {"role": "assistant", "content": None}}])
+        token = self.event(choices=[self.choice])
+        for newline in (b"\n", b"\r\n"):
+            with self.subTest(newline=newline):
+                raw = (b": ping\n\n" + prelude + token).replace(b"\n", newline)
+                response = self.Stream(raw + b"unread")
+                self.assertEqual(parity.first_token(response), "bigread-slot-1")
+                self.assertEqual(response.read(), b"unread")
+
+    def test_rejects_errors_incomplete_events_and_conflicting_choices(self):
+        token = self.event(choices=[self.choice])
+        error = {"message": "interrupted"}
+        cases = {
+            "earlier error": self.event(error=error) + token,
+            "mixed error": self.event(error=error, choices=[self.choice]),
+            "error field": b"event: error\n" + token,
+            "missing separator": token[:-1],
+            "truncated line": token[:-2],
+            "missing choices": self.event() + token,
+            "conflicting choice": self.event(choices=[self.choice, {"index": 1, "finish_reason": "stop"}]),
+            "other index": self.event(choices=[dict(self.choice, index=1)]),
+            "boolean index": self.event(choices=[dict(self.choice, index=False)]),
+            "early finish": self.event(choices=[dict(self.choice, finish_reason="stop")]),
+            "non-text content": self.event(choices=[{"index": 0, "delta": {"content": False}}]) + token,
+            "early done": b"data: [DONE]\n\n" + token,
+        }
+        for name, raw in cases.items():
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                parity.first_token(self.Stream(raw))
 
 
 class CurrentParityTest(unittest.TestCase):

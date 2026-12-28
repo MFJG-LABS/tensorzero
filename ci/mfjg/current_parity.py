@@ -52,17 +52,42 @@ def ready(address):
     raise TimeoutError(f"Unavailable synthetic service {address}")
 
 
+def content_delta(data):
+    chunk = parse_json(data)
+    require(isinstance(chunk, dict) and "error" not in chunk, "invalid or failed stream event")
+    choices = chunk.get("choices")
+    require(isinstance(choices, list) and len(choices) == 1, "expected one stream choice")
+    choice = choices[0]
+    require(isinstance(choice, dict), "invalid stream choice")
+    require(type(choice.get("index")) is int and choice["index"] == 0, "unexpected stream index")
+    require(choice.get("finish_reason") is None, "stream ended before cancellation")
+    delta = choice.get("delta")
+    require(isinstance(delta, dict), "invalid stream delta")
+    text = delta.get("content")
+    require(text is None or isinstance(text, str), "invalid stream content")
+    return text
+
+
 def first_token(response):
-    require(response.getheader("Content-Type", "").startswith("text/event-stream"), "expected SSE")
+    media_type = response.getheader("Content-Type", "").partition(";")[0]
+    require(media_type.strip().lower() == "text/event-stream", "expected SSE")
+    data = []
     for _ in range(64):
         line = response.readline(65536)
-        require(line and len(line) < 65536, "short or invalid SSE stream")
+        require(line.endswith(b"\n") and len(line) < 65536, "short or invalid SSE stream")
+        line = line[:-1].removesuffix(b"\r")
+        if line.startswith(b":"):
+            continue
         if line.startswith(b"data:"):
-            for choice in parse_json(line[5:]).get("choices", []):
-                require(choice.get("finish_reason") is None, "stream ended before cancellation")
-                text = choice["delta"].get("content")
-                if text:
-                    return text
+            data.append(line[5:].removeprefix(b" "))
+            continue
+        require(not line, "unexpected SSE field")
+        if data:
+            # The blank line dispatches the event. Do not read the next one.
+            text = content_delta(b"\n".join(data))
+            if text:
+                return text
+            data.clear()
     raise ValueError("stream did not emit content")
 
 

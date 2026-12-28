@@ -24,8 +24,8 @@ docker image inspect "$image" >/dev/null
 provider_image="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["synthetic_provider_image"])' "$here/baseline.json")"
 [[ "$provider_image" =~ ^python@sha256:[0-9a-f]{64}$ ]] || exit 2
 docker image inspect "$provider_image" >/dev/null
-mkdir -- "$2"
-receipt="$(cd "$2" && pwd)"
+mkdir -m 700 -- "$2"
+receipt="$(cd -- "$2" && pwd -P)"
 prefix="mfjg-tz-current-$(python3 -c 'import uuid; print(uuid.uuid4().hex)')"
 network=""
 provider=""
@@ -61,7 +61,11 @@ PY
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 -B "$here/current_parity.py" --profile "$profile" --config >"$receipt/tensorzero.toml"
+# The gateway and probe run as non-root users. Stage only the three synthetic
+# inputs with readable permissions, even for private checkouts and umask 077.
+cp "$here/current_parity.py" "$here/current_fixture.py" "$receipt/"
+python3 -B "$receipt/current_parity.py" --profile "$profile" --config >"$receipt/tensorzero.toml"
+chmod 0444 "$receipt/current_parity.py" "$receipt/current_fixture.py" "$receipt/tensorzero.toml"
 python3 - "$image" "$provider_image" >"$receipt/images.json" <<'PY'
 import json, subprocess, sys
 
@@ -78,8 +82,8 @@ print(json.dumps({'gateway': gateway, 'provider': provider, 'daemon': version.st
 PY
 network="$(docker network create --internal --label mfjg.purpose=current-parity "$prefix")"
 common=(--pull=never --network "$network" --label mfjg.purpose=current-parity --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 128)
-scripts=(--mount "type=bind,source=$here/current_parity.py,target=/work/current_parity.py,readonly"
-         --mount "type=bind,source=$here/current_fixture.py,target=/work/current_fixture.py,readonly")
+scripts=(--mount "type=bind,source=$receipt/current_parity.py,target=/work/current_parity.py,readonly"
+         --mount "type=bind,source=$receipt/current_fixture.py,target=/work/current_fixture.py,readonly")
 provider="$(docker create "${common[@]}" --name "$prefix-provider" --network-alias provider \
   --memory 128m --cpus 0.25 --user 65534:65534 \
   "${scripts[@]}" \
@@ -95,4 +99,4 @@ docker start "$provider" "$gateway" >/dev/null
 docker start --attach "$client" >"$receipt/current.json" 2>"$receipt/probe.log"
 status="$(docker inspect "$client" --format '{{.State.ExitCode}}')"
 [[ "$status" == 0 ]]
-python3 -B "$here/current_parity.py" --profile "$profile" --validate "$receipt/current.json"
+python3 -B "$receipt/current_parity.py" --profile "$profile" --validate "$receipt/current.json"

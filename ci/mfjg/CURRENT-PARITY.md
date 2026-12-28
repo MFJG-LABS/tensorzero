@@ -21,8 +21,10 @@ Exhaustion and lost-reply handling also follow the selected width.
 
 ## What gets exercised
 
-- **One first-success case per position.** Earlier positions return 503. The client checks
-  the winning model marker, usage, stop reason and exact request order.
+- **One first-success case per position.** Earlier positions return 503.
+  The client checks the winning model marker, integer token counts, stop
+  reason and exact request order. The same usage and stop checks apply to
+  successful lost-reply fallbacks.
 - **Eight exhaustion cases.** Every position returns 503. The gateway must
   return a terminal error after trying every position exactly once.
 - **Eight lost replies.** The first provider records acceptance and closes
@@ -44,9 +46,11 @@ through its final snapshot. The scope ends at that snapshot.
 
 ## Rehearsal
 
-Run the standard Python 3.11+ tests. The test adapter exercises both
-profiles from generated TOML on loopback-only ephemeral ports. Inspect
-either synthetic configuration without starting a gateway.
+Run the standard Python 3.11+ tests with Bash available. The test adapter
+exercises both profiles from generated TOML on loopback-only ephemeral
+ports. A command recorder exercises the wrapper and a simulated cleanup
+failure without Docker. Inspect either synthetic configuration without
+starting a gateway.
 
 ```sh
 python3 -B ci/mfjg/current_parity.py --config
@@ -91,9 +95,15 @@ harness for replay. Run both images afresh for a v2 comparison.
 
 The wrapper uses an internal network, no published ports, no image pulls,
 no operator credentials and three disposable resource-bounded containers.
-Keep `images.json`, `tensorzero.toml`, `current.json`, both logs and
-`cleanup.json` together. The comparator checks the suite and configuration,
-cleanup, distinct gateway IDs, compatible platforms, common fixture image,
+It stages copies of `current_parity.py` and `current_fixture.py` alongside
+`tensorzero.toml` in the private output directory. Only those three files
+are mounted read-only so the containers can read them even with a private
+host umask. Keep them with `images.json`, `current.json`, both logs and
+`cleanup.json`.
+
+The comparator rejects duplicate JSON keys. It checks the suite and
+configuration, successful cleanup with one network and three container
+IDs, distinct gateway IDs, compatible platforms, common fixture image,
 observed outcomes and provider traces. A difference exits nonzero.
 Transport timing can affect stream observations. Investigate differences
 before drawing conclusions. Verify source and image provenance separately.

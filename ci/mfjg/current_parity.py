@@ -21,6 +21,15 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def parse_json(raw):
+    def unique_keys(pairs):
+        obj = dict(pairs)
+        require(len(obj) == len(pairs), "duplicate JSON field")
+        return obj
+
+    return json.loads(raw, object_pairs_hook=unique_keys)
+
+
 def get(address, path, method="GET"):
     conn = HTTPConnection(*address, timeout=3)
     try:
@@ -49,7 +58,7 @@ def first_token(response):
         line = response.readline(65536)
         require(line and len(line) < 65536, "short or invalid SSE stream")
         if line.startswith(b"data:"):
-            for choice in json.loads(line[5:]).get("choices", []):
+            for choice in parse_json(line[5:]).get("choices", []):
                 require(choice.get("finish_reason") is None, "stream ended before cancellation")
                 text = choice["delta"].get("content")
                 if text:
@@ -74,8 +83,9 @@ def send(address, name, action):
             if action == CANCEL:
                 # Leave the response unfinished. The context and finally close both handles.
                 return 200, first_token(response)
-            reply = json.load(response)
-            require(all(reply["usage"].get(k) == v for k, v in USAGE.items()), "usage mismatch")
+            reply = parse_json(response.read())
+            usage = reply["usage"]
+            require(all(type(usage.get(k)) is int and usage[k] == v for k, v in USAGE.items()), "usage mismatch")
             choice = reply["choices"][0]
             require(choice["finish_reason"] == "stop", "unexpected finish reason")
             return 200, choice["message"]["content"]
@@ -84,9 +94,9 @@ def send(address, name, action):
 
 
 def trace(provider, profile):
-    snapshot = json.loads(get(provider, "/trace"))
+    snapshot = parse_json(get(provider, "/trace"))
     require(snapshot.get("profile") == profile, "provider profile mismatch")
-    require(snapshot["invalid"] == 0, "invalid request reached provider")
+    require(type(snapshot["invalid"]) is int and snapshot["invalid"] == 0, "invalid request reached provider")
     return snapshot["events"]
 
 
@@ -172,16 +182,27 @@ def validate(data, profile="current"):
         result = classify(name, action, row["status"], row["token"], row["events"], profile)
         require(result == row["result"], "trace and verdict disagree")
         total += len(row["events"])
-    require(total == data["provider_requests"], "provider count mismatch")
+    require(type(data["provider_requests"]) is int and total == data["provider_requests"], "provider count mismatch")
+
+
+def validate_cleanup(cleanup):
+    status = cleanup.get("test_exit_status")
+    require(type(status) is int and status == 0 and cleanup.get("cleanup_complete") is True, "run or cleanup failed")
+    containers = cleanup.get("container_ids")
+    require(isinstance(containers, list) and len(containers) == 3, "incomplete cleanup record")
+    ids = [cleanup.get("network_id"), *containers]
+    require(
+        all(isinstance(i, str) and re.fullmatch("[a-f0-9]{64}", i) for i in ids) and len(set(ids)) == 4,
+        "invalid cleanup resource IDs",
+    )
 
 
 def load(directory, profile):
-    data = json.loads((directory / "current.json").read_text())
+    data = parse_json((directory / "current.json").read_bytes())
     validate(data, profile)
-    cleanup = json.loads((directory / "cleanup.json").read_text())
-    require(cleanup["test_exit_status"] == 0 and cleanup["cleanup_complete"] is True, "run or cleanup failed")
-    require((directory / "tensorzero.toml").read_text() == config(profile), "config mismatch")
-    images = json.loads((directory / "images.json").read_text())
+    validate_cleanup(parse_json((directory / "cleanup.json").read_bytes()))
+    require((directory / "tensorzero.toml").read_bytes() == config(profile).encode(), "config mismatch")
+    images = parse_json((directory / "images.json").read_bytes())
     for kind in ("gateway", "provider"):
         image = images[kind]
         require(re.fullmatch("sha256:[a-f0-9]{64}", image["id"]), f"invalid {kind} ID")
@@ -232,7 +253,7 @@ def main():
     elif args.probe:
         print(json.dumps(probe(profile=args.profile), sort_keys=True))
     elif args.validate:
-        validate(json.loads(args.validate.read_text()), args.profile)
+        validate(parse_json(args.validate.read_bytes()), args.profile)
     else:
         report = compare(*args.compare, profile=args.profile)
         print(json.dumps(report, sort_keys=True))

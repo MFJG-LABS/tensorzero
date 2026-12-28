@@ -2,6 +2,7 @@
 
 import copy
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,7 +87,13 @@ def write_run(directory, receipt, image_number):
         },
     }
     (directory / "images.json").write_text(json.dumps(images))
-    (directory / "cleanup.json").write_text(json.dumps({"test_exit_status": 0, "cleanup_complete": True}))
+    cleanup = {
+        "test_exit_status": 0,
+        "cleanup_complete": True,
+        "network_id": f"{image_number + 10:064x}",
+        "container_ids": [f"{image_number * 3 + slot:064x}" for slot in (1, 2, 3)],
+    }
+    (directory / "cleanup.json").write_text(json.dumps(cleanup))
 
 
 class CurrentParityTest(unittest.TestCase):
@@ -176,8 +183,28 @@ class CurrentParityTest(unittest.TestCase):
             self.assertEqual(parity.trace(address, "historical"), [])
 
     def test_rehearsal_rejects_bad_usage(self):
-        with patch("current_fixture.USAGE", {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 4}):
-            with self.assertRaisesRegex(ValueError, "usage mismatch"):
+        for total in (4, 5.0):
+            usage = {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": total}
+            with self.subTest(total=total), patch("current_fixture.USAGE", usage):
+                with self.assertRaisesRegex(ValueError, "usage mismatch"):
+                    rehearse()
+
+    def test_retry_observed_only_in_final_snapshot_fails(self):
+        last = self.receipt["checks"][-1]["events"][-1]
+        actual_trace = parity.trace
+        final_case_seen = False
+
+        def trace(provider, profile):
+            nonlocal final_case_seen
+            events = actual_trace(provider, profile)
+            if final_case_seen:
+                return events + [last]
+            if events and events[-1]["case"] == last["case"] and events[-1]["outcome"] != "running":
+                final_case_seen = True
+            return events
+
+        with patch("current_parity.trace", trace):
+            with self.assertRaisesRegex(ValueError, "late provider traffic"):
                 rehearse()
 
     def test_rehearsal_and_wrapper_require_known_profile(self):
@@ -196,12 +223,22 @@ class CurrentParityTest(unittest.TestCase):
         self.assertEqual(row["result"], "unknown_effect")
         self.assertEqual([x["outcome"] for x in row["events"]], ["accepted_without_reply", "ok"])
 
+    def test_lost_reply_recovery_is_bound_to_route_width(self):
+        altered = copy.deepcopy(self.receipt)
+        case = "bigread:" + LOST
+        row = next(r for r in altered["checks"] if r["case"] == case)
+        row.update(next(r for r in self.historical["checks"] if r["case"] == case))
+        altered["provider_requests"] += 1
+        with self.assertRaisesRegex(ValueError, "invalid recovery"):
+            parity.validate(altered)
+
     def test_reject_incomplete_or_mixed_receipt(self):
         for attack in (
             lambda d: d["checks"].pop(),
             lambda d: d["checks"].reverse(),
             lambda d: d.update(suite_sha256="changed"),
             lambda d: d.update(provider_requests=0),
+            lambda d: d.update(provider_requests=float(d["provider_requests"])),
             lambda d: d["checks"][0].update(token="another-winner"),
             lambda d: d["checks"][0]["events"][0].update(case="foreign"),
             lambda d: d["checks"][1]["events"][1].update(slot=1),
@@ -260,6 +297,91 @@ class CurrentParityTest(unittest.TestCase):
             (right / "cleanup.json").write_text(json.dumps({"test_exit_status": 0, "cleanup_complete": False}))
             with self.assertRaisesRegex(ValueError, "cleanup"):
                 parity.compare(left, right)
+
+    def test_comparison_requires_unambiguous_profile_and_complete_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            left, right = Path(tmp) / "left", Path(tmp) / "right"
+            write_run(left, self.receipt, 0)
+            write_run(right, self.receipt, 1)
+            cleanup = right / "cleanup.json"
+            original = json.loads(cleanup.read_text())
+            for change in ({"test_exit_status": False}, {"network_id": ""}, {"container_ids": ["0" * 64] * 3}):
+                with self.subTest(change=change):
+                    cleanup.write_text(json.dumps({**original, **change}))
+                    with self.assertRaisesRegex(ValueError, "cleanup"):
+                        parity.compare(left, right)
+            cleanup.write_text(json.dumps(original))
+            receipt = right / "current.json"
+            receipt.write_text('{"profile":"historical",' + receipt.read_text()[1:])
+            with self.assertRaisesRegex(ValueError, "duplicate"):
+                parity.compare(left, right)
+
+    def test_wrapper_stages_readable_inputs_propagates_profile_and_cleans_up(self):
+        # A private PATH ensures that only this recorder can handle Docker commands.
+        docker = """#!/usr/bin/env bash
+echo "$*" >> commands
+case "$1 $2" in
+  "image inspect")
+    if [[ $3 == python@* ]]; then printf 'sha256:%064d arm64 linux\\n' 2; else echo "$3 arm64 linux"; fi ;;
+  "version --format") echo synthetic ;;
+  "network create") printf '%064d\\n' 4 ;;
+  "create --pull=never")
+    case "$*" in
+      *--probe) printf '%064d\\n' 1 ;;
+      *--provider) printf '%064d\\n' 3 ;;
+      *--config-file*) printf '%064d\\n' 2 ;;
+      *) exit 1 ;;
+    esac ;;
+  "start --attach") cat probe.json ;;
+  "inspect "*) echo 0 ;;
+  "rm -f") [[ ! -f fail-rm || $3 != *2 ]] ;;
+  "start "*|"logs "*|"network rm") ;;
+  *) exit 1 ;;
+esac
+"""
+        for receipt, fail in ((self.receipt, False), (self.historical, False), (self.historical, True)):
+            profile = receipt["profile"]
+            with self.subTest(profile=profile, fail=fail), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for tool in ("bash", "cat", "chmod", "cp", "dirname", "mkdir"):
+                    (root / tool).symlink_to(shutil.which(tool))
+                (root / "python3").symlink_to(sys.executable)
+                (root / "docker").write_text(docker)
+                (root / "docker").chmod(0o700)
+                (root / "probe.json").write_text(json.dumps(receipt))
+                if fail:
+                    (root / "fail-rm").touch()
+                args = [] if profile == "current" else ["--profile", profile]
+                out = root / "receipt"
+                proc = subprocess.run(
+                    ["bash", str(parity.HERE / "qualify-current.sh"), *args, "sha256:" + "9" * 64, "receipt"],
+                    env={"PATH": tmp},
+                    cwd=tmp,
+                    umask=0o077,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(proc.returncode, int(fail), proc.stderr)
+                commands = (root / "commands").read_text()
+                for mode in ("provider", "probe"):
+                    self.assertIn(f"--profile {profile} --{mode}", commands)
+                self.assertEqual(out.stat().st_mode & 0o777, 0o700)
+                self.assertEqual((out / "tensorzero.toml").read_text(), config(profile))
+                cleanup = json.loads((out / "cleanup.json").read_text())
+                self.assertEqual(cleanup["test_exit_status"], 0)
+                self.assertIs(cleanup["cleanup_complete"], not fail)
+                if fail:
+                    with self.assertRaisesRegex(ValueError, "cleanup"):
+                        parity.load(out, profile)
+                else:
+                    self.assertEqual(parity.load(out, profile)[0], receipt)
+                for i in range(1, 4):
+                    self.assertIn(f"rm -f {i:064x}", commands)
+                self.assertIn(f"network rm {4:064x}", commands)
+                for filename in ("current_parity.py", "current_fixture.py", "tensorzero.toml"):
+                    path = out / filename
+                    self.assertIn(f"source={path.resolve()},", commands)
+                    self.assertEqual(path.stat().st_mode & 0o777, 0o444)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # MFJG fork qualification
 
-This standalone fork preserves upstream history and the deployed `2026.6.0`
+This standalone fork preserves upstream history and the original `2026.6.0`
 source at `62eb8f63e8ec62018d70420dbf1a8c5d1c026315`. It was detached from the
 GitHub fork network on 2026-12-21 after the upstream `tensorzero/tensorzero`
 repository was archived (last pushed 2026-06-11). It is an independently
@@ -9,6 +9,11 @@ project. Develop on `mfjg/*` branches. `baseline.json` records the original
 image digest and the seven function names plus one synthetic exhaustion route
 (`exhausted`) with their routing widths used for parity. It contains no
 private runtime configuration or credentials.
+
+The [2026.6.0-mfjg.2 release](https://github.com/MFJG-LABS/tensorzero/releases/tag/2026.6.0-mfjg.2)
+is published. Live-provider testing remains pending and deployment is on
+hold. Review the [adoption checklist](RELEASE-PLAN-2026.6.0-mfjg.2.md#fleet-adoption)
+before changing any pin.
 
 Release provenance is the annotated git tag `2026.6.0-mfjg.N` at the exact
 source commit plus the published registry digest. Branches named

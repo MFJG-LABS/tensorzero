@@ -147,3 +147,20 @@ and archive hashes live outside the repository per `GOVERNANCE.md`.
   backup/rollback note, and the off-host image archive plus SHA-256 receipt.
   `2026.6.0-mfjg.2` is not tagged or published; follow the preconditions in
   `ci/mfjg/RELEASE-PLAN-2026.6.0-mfjg.2.md`.
+
+## 2026-12-27 (UTC)
+
+- The “Known open items” section above records the 2026-12-21 snapshot.
+  Recheck dependency alerts on `mfjg/main` and confirm worker admission
+  for each new qualification.
+- Merged #87 (vendored gateway build and release input checks) and #86
+  (rate limiting when actual usage exceeds the estimate). Draft #84 remains
+  supplemental and is outside this release.
+- Published [`2026.6.0-mfjg.2`](https://github.com/MFJG-LABS/tensorzero/releases/tag/2026.6.0-mfjg.2)
+  after exact-source synthetic qualification. The annotated tag points to
+  `16a1966af68c29258d728bdfeaf387ad8b4b3a68` on `mfjg/main`. The published
+  OCI index digest is
+  `sha256:96428822850d9f7c2e73a1aa721f2f03779c92ae4002b1f6f29f141938c8413b`.
+- Live-provider testing remains pending. Deployment is on hold. Keep existing
+  pins until the [adoption gates](RELEASE-PLAN-2026.6.0-mfjg.2.md#fleet-adoption)
+  are met and the owner approves rollout.

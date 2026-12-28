@@ -1,6 +1,6 @@
 # MFJG fork qualification
 
-This standalone fork preserves upstream history and the deployed `2026.6.0`
+This standalone fork preserves upstream history and the original `2026.6.0`
 source at `62eb8f63e8ec62018d70420dbf1a8c5d1c026315`. It was detached from the
 GitHub fork network on 2026-12-21 after the upstream `tensorzero/tensorzero`
 repository was archived (last pushed 2026-06-11). It is an independently
@@ -9,6 +9,11 @@ project. Develop on `mfjg/*` branches. `baseline.json` records the original
 image digest and the seven function names plus one synthetic exhaustion route
 (`exhausted`) with their routing widths used for parity. It contains no
 private runtime configuration or credentials.
+
+The [2026.6.0-mfjg.2 release](https://github.com/MFJG-LABS/tensorzero/releases/tag/2026.6.0-mfjg.2)
+is published. Live-provider testing remains pending and deployment is on
+hold. Review the [adoption checklist](RELEASE-PLAN-2026.6.0-mfjg.2.md#fleet-adoption)
+before changing any pin.
 
 Release provenance is the annotated git tag `2026.6.0-mfjg.N` at the exact
 source commit plus the published registry digest. Branches named
@@ -34,9 +39,10 @@ Archived upstream dependencies must be mirrored inside this repository before
 they are consumed (see `crates/vendor/README.md` and `ci/check-durable-deps.sh`).
 
 Before changes are promoted, retain an image archive and its SHA-256 receipt
-outside the repository. `docker load --input <verified-archive>` can restore
-image availability; it does not change a running deployment. Runtime rollback
-remains a separately qualified owner operation.
+outside the repository. Verify the archive checksum separately from the
+registry digest. Test import on an isolated engine that supports the archive
+format and confirm the pinned reference resolves to the expected image.
+Runtime rollback remains a separately qualified owner operation.
 
 ## Synthetic contract gate
 
@@ -55,9 +61,9 @@ mounts production data. Cleanup is limited to the container/network IDs it
 created; `cleanup.json` records whether removal succeeded. A synthetic request
 cannot reach a cloud provider from that network.
 
-Receipts record both image identities with their architecture and OS plus
-the Docker daemon version, so the parity comparison is machine-checkable on
-any carrier.
+The local wrapper records the gateway identity, architecture, OS and labels
+in `image.txt`. Retain the pinned provider identity and Docker daemon version
+alongside these receipts when comparing runs.
 
 The gate exercises chat and SSE streaming for all seven functions, ordered
 fallbacks through each routing slot, usage, a tool call, JSON output, and
@@ -75,13 +81,10 @@ qualification.
 
 ## Build and release boundary
 
-Synthetic rebuild qualification is carried by the private
-[`MFJG-LABS/github-runners-config/.github/workflows/tensorzero-qualification.yml`](https://github.com/MFJG-LABS/github-runners-config/blob/main/.github/workflows/tensorzero-qualification.yml).
-Its [operator requirements](https://github.com/MFJG-LABS/github-runners-config/blob/main/docs/tensorzero-qualification.md)
-are private; public readers may not have access. The dormant public workflow
-has been removed. `mfjg/main` is the default branch and MFJG development stays
-on `mfjg/*` branches; the archived upstream repository is read-only and is not
-a merge target.
+The qualification workflow and its operator runbook are private. Request
+admission from the owner under the [fork policy](GOVERNANCE.md). The public
+repository contains the reusable harness. The archived upstream repository
+is read-only and is not a merge target.
 
 The manual private carrier binds the exact reviewed source SHA and full
 `refs/heads/mfjg/...` branch to its separately reviewed carrier SHA on private
@@ -106,7 +109,10 @@ a release. Before publishing a release, update the workspace/package versions
 consistently to `2026.6.0-mfjg.N`, run the upstream required Rust checks and
 the synthetic gate on the exact revision, and review the final diff. Publish
 to `ghcr.io/mfjg-labs/tensorzero-gateway`; deployment must use its registry
-digest. Never overwrite or publish under upstream TensorZero tags. Retain the
+digest. Supply the full qualified commit as `expected_source_sha` at dispatch.
+The workflow compares it with the dispatch and checkout. The reviewer must
+verify the reference and SHA against the accepted private qualification.
+Never overwrite or publish under upstream TensorZero tags. Retain the
 digest-pinned base-image identities in release provenance.
 
 Keep existing ClickHouse `ModelInference` history intact. A gateway rebuild

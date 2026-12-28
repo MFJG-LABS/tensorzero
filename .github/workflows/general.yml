@@ -75,7 +75,11 @@ jobs:
   check-version-consistency:
     name: check-version-consistency
     needs: [detect-changes]
-    if: github.repository == 'tensorzero/tensorzero' && needs.detect-changes.outputs.code == 'true'
+    if: >-
+      (github.repository == 'tensorzero/tensorzero' && needs.detect-changes.outputs.code == 'true') ||
+      (github.repository == 'MFJG-LABS/tensorzero' &&
+        (github.base_ref == 'mfjg/main' || github.event.merge_group.base_ref == 'refs/heads/mfjg/main' ||
+         github.ref == 'refs/heads/mfjg/main'))
     permissions:
       contents: read # Required for checkout or repository metadata reads.
     runs-on: ubuntu-latest
@@ -87,7 +91,16 @@ jobs:
           persist-credentials: false
 
       - name: Check version consistency
+        if: github.repository == 'tensorzero/tensorzero'
         run: ./ci/check-version-consistency.sh
+
+      - name: Check MFJG release metadata
+        if: github.repository == 'MFJG-LABS/tensorzero'
+        run: python3 ci/mfjg/check_release.py
+
+      - name: Check vendored dependencies and container build order
+        if: github.repository == 'MFJG-LABS/tensorzero'
+        run: ./ci/check-durable-deps.sh
 
       - name: Check Rust version consistency in Dockerfiles
         run: ./ci/check-rust-version-consistency.sh

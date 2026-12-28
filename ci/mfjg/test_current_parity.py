@@ -74,6 +74,8 @@ def rehearse(profile="current"):
 
 def write_run(directory, receipt, image_number):
     directory.mkdir()
+    for filename in ("current_fixture.py", "current_parity.py"):
+        shutil.copyfile(parity.HERE / filename, directory / filename)
     (directory / "current.json").write_text(json.dumps(receipt))
     (directory / "tensorzero.toml").write_text(config(receipt["profile"]))
     gateway_id = f"sha256:{image_number:064x}"
@@ -315,6 +317,31 @@ class CurrentParityTest(unittest.TestCase):
             receipt.write_text('{"profile":"historical",' + receipt.read_text()[1:])
             with self.assertRaisesRegex(ValueError, "duplicate"):
                 parity.compare(left, right)
+
+    def test_comparison_requires_matching_image_platforms_and_staged_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            left, right = Path(tmp) / "left", Path(tmp) / "right"
+            write_run(left, self.receipt, 0)
+            write_run(right, self.receipt, 1)
+            originals = {path: path.read_text() for path in (left / "images.json", right / "images.json")}
+            for kind in ("gateway", "provider"):
+                for arch in (True, "", " ", "amd64"):
+                    with self.subTest(kind=kind, arch=arch):
+                        for path, original in originals.items():
+                            images = json.loads(original)
+                            images[kind]["arch"] = arch
+                            path.write_text(json.dumps(images))
+                        with self.assertRaisesRegex(ValueError, "platform"):
+                            parity.compare(left, right)
+            for path, original in originals.items():
+                path.write_text(original)
+            for filename in ("current_fixture.py", "current_parity.py"):
+                with self.subTest(filename=filename):
+                    path = right / filename
+                    path.write_text("# changed\n")
+                    with self.assertRaisesRegex(ValueError, "source mismatch"):
+                        parity.compare(left, right)
+                    shutil.copyfile(parity.HERE / filename, path)
 
     def test_wrapper_stages_readable_inputs_propagates_profile_and_cleans_up(self):
         # A private PATH ensures that only this recorder can handle Docker commands.

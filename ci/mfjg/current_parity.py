@@ -202,16 +202,23 @@ def load(directory, profile):
     validate(data, profile)
     validate_cleanup(parse_json((directory / "cleanup.json").read_bytes()))
     require((directory / "tensorzero.toml").read_bytes() == config(profile).encode(), "config mismatch")
+    for filename in ("current_parity.py", "current_fixture.py"):
+        require((directory / filename).read_bytes() == (HERE / filename).read_bytes(), f"{filename} source mismatch")
     images = parse_json((directory / "images.json").read_bytes())
     for kind in ("gateway", "provider"):
         image = images[kind]
         require(re.fullmatch("sha256:[a-f0-9]{64}", image["id"]), f"invalid {kind} ID")
-        require(image["os"] == "linux" and image["arch"], f"invalid {kind} platform")
+        arch = image.get("arch")
+        require(
+            image.get("os") == "linux" and isinstance(arch, str) and re.fullmatch("[a-z0-9][a-z0-9_-]*", arch),
+            f"invalid {kind} platform",
+        )
         ref = image["ref"]
         require(
             ref == image["id"] or re.fullmatch(r"[a-z0-9][a-zA-Z0-9:._/-]*@sha256:[a-f0-9]{64}", ref),
             f"invalid {kind} reference",
         )
+    require(images["gateway"]["arch"] == images["provider"]["arch"], "gateway and fixture platform mismatch")
     baseline = json.loads((HERE / "baseline.json").read_text())
     require(images["provider"]["ref"] == baseline["synthetic_provider_image"], "unexpected provider image")
     return data, images

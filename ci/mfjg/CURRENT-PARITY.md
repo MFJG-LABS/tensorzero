@@ -101,10 +101,12 @@ are mounted read-only so the containers can read them even with a private
 host umask. Keep them with `images.json`, `current.json`, both logs and
 `cleanup.json`.
 
-The comparator rejects duplicate JSON keys. It checks the suite and
-configuration, successful cleanup with one network and three container
-IDs, distinct gateway IDs, compatible platforms, common fixture image,
-observed outcomes and provider traces. A difference exits nonzero.
+The comparator rejects duplicate JSON keys. It checks the staged Python
+files and configuration against the harness, successful cleanup with one
+network and three container IDs, distinct gateway IDs, a common Linux
+architecture for both gateways and the fixture, the same fixture image,
+observed outcomes and provider traces. Verify native host execution
+separately. A difference exits nonzero.
 Transport timing can affect stream observations. Investigate differences
 before drawing conclusions. Verify source and image provenance separately.
 

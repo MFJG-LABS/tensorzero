@@ -39,9 +39,10 @@ Archived upstream dependencies must be mirrored inside this repository before
 they are consumed (see `crates/vendor/README.md` and `ci/check-durable-deps.sh`).
 
 Before changes are promoted, retain an image archive and its SHA-256 receipt
-outside the repository. `docker load --input <verified-archive>` can restore
-image availability; it does not change a running deployment. Runtime rollback
-remains a separately qualified owner operation.
+outside the repository. Verify the archive checksum separately from the
+registry digest. Test import on an isolated engine that supports the archive
+format and confirm the pinned reference resolves to the expected image.
+Runtime rollback remains a separately qualified owner operation.
 
 ## Synthetic contract gate
 
@@ -80,13 +81,10 @@ qualification.
 
 ## Build and release boundary
 
-Synthetic rebuild qualification is carried by the private
-[`MFJG-LABS/github-runners-config/.github/workflows/tensorzero-qualification.yml`](https://github.com/MFJG-LABS/github-runners-config/blob/main/.github/workflows/tensorzero-qualification.yml).
-Its [operator requirements](https://github.com/MFJG-LABS/github-runners-config/blob/main/docs/tensorzero-qualification.md)
-are private; public readers may not have access. The dormant public workflow
-has been removed. `mfjg/main` is the default branch and MFJG development stays
-on `mfjg/*` branches; the archived upstream repository is read-only and is not
-a merge target.
+The qualification workflow and its operator runbook are private. Request
+admission from the owner under the [fork policy](GOVERNANCE.md). The public
+repository contains the reusable harness. The archived upstream repository
+is read-only and is not a merge target.
 
 The manual private carrier binds the exact reviewed source SHA and full
 `refs/heads/mfjg/...` branch to its separately reviewed carrier SHA on private

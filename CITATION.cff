@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 title: TensorZero
-message: "If you use this software, please cite it as below."
+message: "If you use this software, please cite TensorZero, the original project that KATOPTRON forks, as below."
 type: software
 authors:
   - name: TensorZero Team

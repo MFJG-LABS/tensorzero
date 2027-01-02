@@ -1,84 +1,24 @@
-# Contributing to TensorZero
+# Contributing to KATOPTRON
 
-Thank you for your interest in contributing to TensorZero!
-
-TensorZero aims to power the next generation of AI applications.
-We'd love to collaborate with you to make this vision a reality.
-
-> [!TIP]
->
-> In addition to community contributions, we're also hiring in NYC (in-person only).
-> See our [open roles](https://www.tensorzero.com/jobs).
+KATOPTRON is the MFJG-LABS maintenance fork of TensorZero. It is not affiliated with or endorsed by the upstream project.
 
 ## License
 
-TensorZero is licensed under the [Apache 2.0 license](LICENSE).
+This project is licensed under the [Apache 2.0 license](LICENSE).
 By contributing to this repository, you agree to license your contributions under the same license.
+There is no contributor license agreement to sign.
 
-## Community & Support
+## Pull requests
 
-### Slack and Discord
+Open pull requests against `mfjg/main`. `main` is the frozen upstream mirror and is not a maintenance target.
 
-Join our community on [Slack](https://www.tensorzero.com/slack) or [Discord](https://www.tensorzero.com/discord) to chat with the team and other contributors.
+See [`ci/mfjg/README.md`](ci/mfjg/README.md) for the branch model and release process.
+[`ci/mfjg/GOVERNANCE.md`](ci/mfjg/GOVERNANCE.md) has the rules that bind all `mfjg/*` branches.
+For building and testing, see the Technical Guide below.
 
-### GitHub
+## Security
 
-We use GitHub Issues to track bugs and feature requests.
-For general questions, technical support, and conversations not directly related to code, please use GitHub Discussions.
-
-## Contributions
-
-> [!TIP]
->
-> See the [`good-first-issue`](https://github.com/tensorzero/tensorzero/issues?q=is%3Aopen+is%3Aissue+label%3Agood-first-issue) label for simpler issues that might be a good starting point for new contributors.
-
-### Code
-
-For small changes (i.e. a few lines of code), feel free to open a PR directly.
-
-For larger changes, please communicate with us first to avoid duplicate work or wasted effort.
-You can start a discussion (GitHub, Slack, or Discord) or open an issue as a starting point.
-The team will be happy to provide feedback and guidance.
-
-At this time, we don't assign issues to new external contributors (in the past, most people we assigned issues to never submitted a PR).
-Please submit a PR directly once you're ready to start working on an issue.
-
-> [!TIP]
->
-> See the "Technical Guide" section below for more details on building and testing TensorZero.
-
-### Documentation
-
-The content for our documentation lives in the `docs/` directory.
-
-For small changes (e.g. typos), feel free to open a PR directly.
-
-For larger changes, please communicate with us first to avoid duplicate work or wasted effort.
-You can start a discussion (GitHub, Slack, or Discord) or open an issue as a starting point.
-
-### Content — Examples, Tutorials, etc.
-
-We'd love to collaborate on examples, tutorials, and other content that showcases how to build AI applications with TensorZero.
-
-For content contributed directly to our repository, please follow the same process as code contributions.
-
-For external content (e.g. blog posts, videos, social media content), we're excited to support and amplify your work.
-Share your content in our community channels (Slack and Discord), tag us on social media, or reach out if you'd like technical review or feedback before publishing.
-
-We're happy to provide guidance and support for both types of content to help you create high-quality resources for the TensorZero community.
-
-### Integrations
-
-We're open to exploring integrations with other projects and tools (both open-source and commercial).
-Reach out if you're interested in collaborating.
-
-### Security
-
-If you discover a security vulnerability, please email us at [security@tensorzero.com](mailto:security@tensorzero.com).
-
-### Other
-
-Did you have something else in mind? Reach out on Slack or Discord and let us know.
+Report vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
 
 ---
 

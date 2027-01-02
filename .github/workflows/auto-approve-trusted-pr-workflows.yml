@@ -15,7 +15,10 @@ concurrency:
 jobs:
   auto-approve-workflows:
     name: auto-approve-workflows
-    if: github.repository == 'MFJG-LABS/tensorzero'
+    if: >-
+      github.repository_id == '1441403827' &&
+      github.repository_owner_id == '318054108' &&
+      (github.repository == 'MFJG-LABS/tensorzero' || github.repository == 'MFJG-LABS/katoptron')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

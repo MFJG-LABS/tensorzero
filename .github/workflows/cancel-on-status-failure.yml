@@ -18,7 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     if: |
-      github.repository == 'MFJG-LABS/tensorzero' && (
+      github.repository_id == '1441403827' &&
+      github.repository_owner_id == '318054108' &&
+      (github.repository == 'MFJG-LABS/tensorzero' || github.repository == 'MFJG-LABS/katoptron') && (
         (github.event_name == 'status' && (github.event.state == 'failure' || github.event.state == 'error'))
       )
     permissions:

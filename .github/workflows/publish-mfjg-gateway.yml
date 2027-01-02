@@ -27,7 +27,10 @@ concurrency:
 jobs:
   publish:
     name: Publish gateway to GHCR
-    if: github.repository == 'MFJG-LABS/tensorzero'
+    if: >-
+      github.repository_id == '1441403827' &&
+      github.repository_owner_id == '318054108' &&
+      (github.repository == 'MFJG-LABS/tensorzero' || github.repository == 'MFJG-LABS/katoptron')
     # Publishing waits for an explicit reviewer approval on this protected environment.
     environment: mfjg-gateway-release
     runs-on: ubuntu-24.04-arm
@@ -116,7 +119,7 @@ jobs:
           push: true
           tags: ghcr.io/mfjg-labs/tensorzero-gateway:${{ inputs.release_version }}
           labels: |
-            org.opencontainers.image.source=https://github.com/MFJG-LABS/tensorzero
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
             org.opencontainers.image.version=${{ inputs.release_version }}
           build-args: |

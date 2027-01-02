@@ -77,7 +77,9 @@ jobs:
     needs: [detect-changes]
     if: >-
       (github.repository == 'tensorzero/tensorzero' && needs.detect-changes.outputs.code == 'true') ||
-      (github.repository == 'MFJG-LABS/tensorzero' &&
+      (github.repository_id == '1441403827' &&
+      github.repository_owner_id == '318054108' &&
+      (github.repository == 'MFJG-LABS/tensorzero' || github.repository == 'MFJG-LABS/katoptron') &&
         (github.base_ref == 'mfjg/main' || github.event.merge_group.base_ref == 'refs/heads/mfjg/main' ||
          github.ref == 'refs/heads/mfjg/main'))
     permissions:
@@ -95,11 +97,17 @@ jobs:
         run: ./ci/check-version-consistency.sh
 
       - name: Check MFJG release metadata
-        if: github.repository == 'MFJG-LABS/tensorzero'
+        if: >-
+          github.repository_id == '1441403827' &&
+          github.repository_owner_id == '318054108' &&
+          (github.repository == 'MFJG-LABS/tensorzero' || github.repository == 'MFJG-LABS/katoptron')
         run: python3 ci/mfjg/check_release.py
 
       - name: Check vendored dependencies and container build order
-        if: github.repository == 'MFJG-LABS/tensorzero'
+        if: >-
+          github.repository_id == '1441403827' &&
+          github.repository_owner_id == '318054108' &&
+          (github.repository == 'MFJG-LABS/tensorzero' || github.repository == 'MFJG-LABS/katoptron')
         run: ./ci/check-durable-deps.sh
 
       - name: Check Rust version consistency in Dockerfiles
